@@ -18,6 +18,8 @@ Crashes and fast rides over kerbs wear the motorbike down. Below 40% it loses sp
 
 People out for a walk stop for a chat when you come close. Each asks up to three questions with two answers to choose from (tap, or press 1 or 2). The lines are in `src/game/talk.js`, the behaviour in `src/game/Bystanders.js`.
 
+A full day lasts 16 minutes: about 11 of daylight and 5 of night (`src/world/daylight.js`). After dark the street lamps, windows, shops, signs, the Bund and the towers across the river light up, and the bike has a lamp. The pause menu can hold it at day or night. Pictures that only float up at night are listed under `PICTURES` in `src/world/places.js`.
+
 There is no server or database. Progress is saved in the player's own browser. Prices, fares and speeds are all in `src/game/economy.js`; everything people say is in `src/game/speech.js`.
 
 Every push to `main` runs the tests and publishes the game through `.github/workflows/pages.yml`.

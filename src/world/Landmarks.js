@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { PHOTO_INFO } from './photoInfo.js';
+import { PICTURES } from './places.js';
+import { surface } from './surface.js';
 import { clamp } from '../core/math.js';
 
 // Vite bundles every picture in src/photos; the file name matches the place id.
@@ -16,7 +18,7 @@ export class Landmarks {
   constructor(scene, city) {
     this.scene = scene;
     this.near = null; this.time = 0; this.ray = new THREE.Raycaster();
-    this.panels = city.district.places.filter((p) => PHOTOS[p.id]).map((place) => {
+    this.panels = [...city.district.places, ...PICTURES.filter((p) => p.district === city.id).map((p) => ({ ...p, ...city.freeSpot(p.x, p.z, 0.55) }))].filter((p) => PHOTOS[p.id]).map((place) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, fog: false }));
       mesh.visible = false; mesh.renderOrder = 5; mesh.position.set(place.x, HEIGHT, place.z); mesh.userData.place = place; scene.add(mesh);
       const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.21), new THREE.MeshBasicMaterial({ map: (this.markMap ??= enlargeMark()), transparent: true, toneMapped: false, fog: false })); mark.position.set(W / 2 - 0.175, -H / 2 + 0.16, 0.004); mark.renderOrder = 6; mark.visible = false; mesh.add(mark);
@@ -32,7 +34,7 @@ export class Landmarks {
     this.time += dt; this.near = null; let best = Infinity;
     for (const p of this.panels) {
       const d = Math.hypot(p.place.x - player.x, p.place.z - player.z);
-      if (d < SHOW) p.open = true; else if (d > HIDE) p.open = false; p.close = p.open && d <= EXPAND; p.mark.visible = p.close;
+      if (p.place.night && surface.night.value < 0.35) p.open = false; else if (d < SHOW) p.open = true; else if (d > HIDE) p.open = false; p.close = p.open && d <= EXPAND; p.mark.visible = p.close;
       if (d < PRELOAD && !p.loaded) this.#load(p);
       p.grow = clamp(p.grow + (p.open && p.ready ? dt : -dt) / 0.28, 0, 1); p.mesh.visible = p.grow > 0;
       if (!p.mesh.visible) continue;
@@ -56,7 +58,7 @@ export class Landmarks {
       const c = document.createElement('canvas'), w = (c.width = 800), h = (c.height = 640), g = c.getContext('2d'), m = 24, ph = 496;
       g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, w, h, 34); g.fill();
       const k = Math.max((w - m * 2) / img.width, ph / img.height), sw = (w - m * 2) / k, sh = ph / k;
-      g.save(); g.beginPath(); g.roundRect(m, m, w - m * 2, ph, 16); g.clip(); g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, m, m, w - m * 2, ph); g.restore();
+      g.save(); g.beginPath(); g.roundRect(m, m, w - m * 2, ph, 16); g.clip(); g.drawImage(img, (img.width - sw) / 2, (img.height - sh) * (p.place.focus ?? 0.5), sw, sh, m, m, w - m * 2, ph); g.restore();
       g.fillStyle = '#12233a'; g.textBaseline = 'middle'; const f = '"Overpass Variable","PingFang SC","Noto Sans SC",sans-serif'; g.font = `800 46px ${f}`; const label = this.info(p.place); g.fillText(label.zh, m + 6, 582); const x = m + 26 + g.measureText(label.zh).width; g.font = `700 34px ${f}`; g.fillText(label.en, x, 584, w - x - 110);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; p.mesh.material.map = t; p.mesh.material.needsUpdate = true; p.ready = true;
     };

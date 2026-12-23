@@ -5,6 +5,7 @@ import { createMaterials } from './world/materials.js';
 import { setTextureScale } from './world/textures.js';
 import { City } from './world/City.js';
 import { Sky } from './world/Sky.js';
+import { clock, tick } from './world/daylight.js';
 import { PLACES } from './world/places.js';
 import { DISTRICTS, STATIONS, hotelId } from './world/districts.js';
 import { Ride, trips } from './metro/Ride.js';
@@ -31,11 +32,11 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas; this.state = 'title'; this.time = 0;
     const saved = load(), phone = matchMedia('(pointer: coarse)').matches;
-    this.settings = { quality: phone ? 'medium' : 'high', adaptive: true, showFps: false, sensitivity: 1, invertY: false, sound: true, voices: true, english: true, ...saved.settings }; this.wallet = openWallet(saved.wallet);
+    this.settings = { quality: phone ? 'medium' : 'high', adaptive: true, showFps: false, daytime: 'cycle', sensitivity: 1, invertY: false, sound: true, voices: true, english: true, ...saved.settings }; this.wallet = openWallet(saved.wallet);
     if (!QUALITY[this.settings.quality]) this.settings.quality = 'medium';
     this.found = new Set((saved.found ?? []).filter((id) => PLACES.some((p) => p.id === id)));
     this.hotelsFound = new Set(saved.hotels ?? []); this.isHotelFound = (i) => this.hotelsFound.has(hotelId(this.city.id, i)); this.saved = saved; this.saveTimer = 0; this.navTimer = 0; this.route = null; this.perChunk = { last: null };
-    this.phone = phone; this.scale = 1; this.perf = { t: 0, n: 0 }; this.lodTimer = 0;
+    this.hour = Number.isFinite(saved.hour) ? saved.hour % 24 : 14.5; this.phone = phone; this.scale = 1; this.perf = { t: 0, n: 0 }; this.lodTimer = 0;
   }
 
   async init() {
@@ -110,7 +111,7 @@ export class Game {
     this.dirty = null; // redraw once even while paused
     if (this.state === 'map') this.hud.renderMap(this);
   }
-  persist() { const p = this.player, b = this.bike.state, r = (v) => Math.round(v * 100) / 100; if (this.state === 'ride') return; save({ district: this.city.id, settings: this.settings, found: [...this.found], hotels: [...this.hotelsFound], at: [r(p.x), r(p.z), r(p.heading)], bike: [r(b.x), r(b.z), r(b.heading)], wallet: packWallet(this.wallet) }); }
+  persist() { const p = this.player, b = this.bike.state, r = (v) => Math.round(v * 100) / 100; if (this.state === 'ride') return; save({ hour: Math.round(this.hour * 100) / 100, district: this.city.id, settings: this.settings, found: [...this.found], hotels: [...this.hotelsFound], at: [r(p.x), r(p.z), r(p.heading)], bike: [r(b.x), r(b.z), r(b.heading)], wallet: packWallet(this.wallet) }); }
 
   setState(s) {
     if (s === this.state) return; this.state = s; this.input.clear(); if (s !== 'playing') this.sound?.engine(-1); if (s !== 'playing' && document.pointerLockElement) document.exitPointerLock();
@@ -187,7 +188,7 @@ export class Game {
 
   /** Advance the simulation. Kept separate from render() so it can be tested without a GPU. */
   update(dt) {
-    this.time += dt; const { player, follow, camera } = this;
+    this.time += dt; const { player, follow, camera } = this; this.#daylight(this.state === 'playing' || this.state === 'ride' ? dt : 0);
     if (this.state === 'title') { const tall = camera.aspect < 1, q = this.city.district.title, a = q.a - (tall ? 0.06 : 0) + Math.sin(this.time * 0.07) * (tall ? 0.03 : 0.07); camera.position.set(q.x + Math.sin(this.time * 0.05) * 2, q.y, q.z); camera.lookAt(camera.position.x + Math.sin(a) * 30, q.y + 6.5, camera.position.z + Math.cos(a) * 30); player.update(dt, { moveX: 0, moveY: 0 }, 0); }
     else if (this.state === 'playing') { const input = this.input.read(); if (this.passengers.fare && !this.passengers.fare.aboard) Object.assign(input, { throttle: 0, brake: 0, steer: 0 }); player.update(dt, input, follow.yaw); this.#wear(dt); follow.update(dt, player); this.passengers.update(dt); this.bystanders.update(dt); if (this.state !== 'playing') return; this.sound.engine(player.riding && this.wallet.vehicle === 'moto' ? player.speed : -1, input.throttle); this.#navigate(dt); this.saveTimer += dt; if (this.saveTimer > 5) { this.saveTimer = 0; this.persist(); } this.#discover(); this.landmarks.update(dt, player, camera); this.door = this.#doorNear(); if (this.door && this.landmarks.near && this.landmarks.nearAt < Math.hypot(this.door.x - player.x, this.door.z - player.z)) this.door = null; /* the picture is closer */ const job = this.passengers.near, talk = this.bystanders.waiting; this.hud.jobPrompt(job, player.riding, job && this.passengers.price(job.offer)); this.hud.metroPrompt(!!this.door && !job && !talk && !this.passengers.fare); this.hud.photoPrompt(!!this.landmarks.near && !this.door && !job && !talk); if (this.bike.state.impact > 1.6) this.sound.bump(); this.hud.update(dt, { player, city: this.city, target: this.target, goal: this.goal, found: this.found, isHotelFound: this.isHotelFound, route: this.route, yaw: follow.yaw, people: this.passengers.marks, fare: this.passengers.fare, moto: this.wallet.vehicle === 'moto', condition: this.wallet.condition }); }
     else if (this.state === 'ride') { this.ride.update(dt, this.input.read()); this.hud.rideUpdate(this.ride); this.sound.train(clamp(this.ride.speed / 44, 0, 1)); if (this.ride.done && !this.arriving) this.#arrive(); return; }
@@ -195,6 +196,13 @@ export class Game {
     this.lodTimer -= dt; if (this.lodTimer <= 0) { this.lodTimer = 0.4; this.city.updateProps(cx, cz); const l = this.perChunk.last; if (!l || Math.hypot(l[0] - cx, l[1] - cz) > 18) { this.perChunk.last = [cx, cz]; this.city.plan(cx, cz); } }
     this.water.offset.set(this.time * 0.006, this.time * 0.004);
     const spot = this.goal ?? this.target, show = !!spot && this.state !== 'title' && (!this.target?.district || !!this.goal); this.beam.visible = this.ring.visible = show; if (show) { const y = this.city.heightAt(spot.x, spot.z); this.beam.position.set(spot.x, y, spot.z); this.ring.position.set(spot.x, y + 0.04, spot.z); this.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.08); const u = this.beam.material.uniforms; u.t.value = this.time; u.k.value = smoothstep(5, 13, Math.hypot(spot.x - camera.position.x, spot.z - camera.position.z)); }
+  }
+  /** Move the clock on and light the scene for it. The pause menu can hold it at day or night. */
+  #daylight(dt) {
+    const mode = this.settings.daytime, h = mode === 'day' ? 14.5 : mode === 'night' ? 21.5 : (this.hour = tick(this.hour, dt)); this.now = h; this.sky.setTime(h); this.hud.clock(clock(h));
+    if (this.state === 'ride') surface.flood.value = 0; const p = this.player, n = surface.night.value, on = this.state !== 'ride' && n > 0.01, v = surface.head.value; this.city.pool.visible = on; if (!on) { surface.lamps.value.forEach((l) => (l.w = 0)); v.w = 0; return; }
+    const title = this.state === 'title', c = this.camera.position, x = title ? c.x : p.x, z = title ? c.z : p.z; this.city.lampsNear(x, z);
+    const b = this.bike.state, s = Math.sin(b.heading), k = Math.cos(b.heading); v.set(b.x + s * 0.75, this.bike.y + 0.85, b.z + k * 0.75, p.riding ? n * (this.wallet.vehicle === 'moto' ? 3.2 : 1.9) : 0); surface.headDir.value.set(s, -0.13, k).normalize();
   }
   render() { surface.wear.value = this.state === 'ride' ? 0 : 1; if (this.state === 'ride') this.renderer.render(this.ride.scene, this.ride.camera); else this.renderer.render(this.scene, this.camera); }
 

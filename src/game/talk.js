@@ -16,6 +16,17 @@ export const GREETINGS = [
     ['Bú tài huì.', '不太会。', 'Not really.'], ['Méi guānxi, mànmàn xué!', '没关系，慢慢学！', "That's all right, take your time learning!"]),
 ];
 
+/** Said only early or late in the day. */
+export const TIMED = [
+  { from: 5, to: 10, topic: t(['Zǎoshang hǎo! Chī zǎofàn le ma?', '早上好！吃早饭了吗？', 'Good morning! Have you had breakfast?'],
+    ['Chī le, hěn hǎochī!', '吃了，很好吃！', 'Yes, it was delicious!'], ['Zǎofàn hěn zhòngyào!', '早饭很重要！', 'Breakfast is important!'],
+    ['Hái méiyǒu.', '还没有。', 'Not yet.'], ['Qù chī jiānbing ba!', '去吃煎饼吧！', 'Go and get a savoury pancake!']) },
+  { from: 18, to: 29, topic: t(['Wǎnshang hǎo! Yèjǐng zhēn měi, duì ba?', '晚上好！夜景真美，对吧？', 'Good evening! The night view is beautiful, right?'],
+    ['Duì, tài měi le!', '对，太美了！', "Yes, it's gorgeous!"], ['Kuài pāi zhāng zhào ba!', '快拍张照吧！', 'Quick, take a photo!'],
+    ['Wǒ yào huí jiā le.', '我要回家了。', "I'm heading home."], ['Lùshang xiǎoxīn!', '路上小心！', 'Take care on the way!']) },
+];
+export const timed = (hour) => TIMED.find(({ from, to }) => (hour >= from && hour < to) || hour + 24 < to)?.topic;
+
 export const TOPICS = [
   t(['Jīntiān tiānqì zhēn hǎo, duì ba?', '今天天气真好，对吧？', 'Lovely weather today, right?'],
     ['Duì a, hěn shūfu!', '对啊，很舒服！', 'Yes, it feels great!'], ['Zuì shìhé sànbù le.', '最适合散步了。', 'Perfect for a walk.'],

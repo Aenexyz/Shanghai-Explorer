@@ -1,6 +1,7 @@
 import { Character } from '../entities/Character.js';
+import { surface } from '../world/surface.js';
 import { angleDelta, damp, lerp } from '../core/math.js';
-import { GOODBYES, GREETINGS, LEFT, LOCALS, TOPICS } from './talk.js';
+import { GOODBYES, GREETINGS, LEFT, LOCALS, timed, TOPICS } from './talk.js';
 
 const NEAR = 3.1, PART = 5.6, SEEN = 58, GONE = 88, QUESTIONS = 3;
 const PLAYER = { py: 'Nǐ', en: 'You', voice: [1, 1] };
@@ -38,7 +39,7 @@ export class Bystanders {
 
   // ------------------------------------------------------------------ talking
   #say(person, [py, zh, en], secs) { const g = this.game, ms = secs ?? 1.5 + zh.length * 0.13; g.passengers.speak(person, { py, zh, en }, ms * 1000 + 400); return ms; }
-  #start(p) { const near = any(GREETINGS); this.talk = { p, left: QUESTIONS, topic: null, step: 'ask', at: 0, idle: 0 }; p.state = 'talk'; p.met = this.game.time; this.#ask(near); }
+  #start(p) { const now = timed(this.game.now ?? 12), near = now && Math.random() < 0.6 ? now : any(GREETINGS); this.talk = { p, left: QUESTIONS, topic: null, step: 'ask', at: 0, idle: 0 }; p.state = 'talk'; p.met = this.game.time; this.#ask(near); }
   #ask(topic) { const t = this.talk; t.topic = topic; t.left--; t.step = 'answer'; t.idle = 0; this.#say(t.p, topic.say, 30); this.game.hud.chat(topic.options, t.p.who); }
   /** The player's choice, 0 or 1. */
   answer(i) {
@@ -53,7 +54,7 @@ export class Bystanders {
     if (d > PART || passengers.fare) { this.leave(); return; }
     if (t.step === 'answer') { if ((t.idle += this.dt) > 28) this.leave(); return; } if (time < t.at) return;
     if (t.step === 'said') { t.step = 'reply'; t.at = time + this.#say(t.p, t.choice.reply); }
-    else if (t.step === 'reply') { if (t.left > 0) { const fresh = TOPICS.filter((q) => !this.asked.includes(q)), topic = any(fresh); this.asked.push(topic); if (this.asked.length > TOPICS.length - 4) this.asked.shift(); this.#ask(topic); } else { this.#say(t.p, any(GOODBYES)); t.p.wave = 0.01; this.#close(); } }
+    else if (t.step === 'reply') { if (t.left > 0) { const fresh = TOPICS.filter((q) => !this.asked.includes(q) && !(q === TOPICS[0] && surface.night.value > 0.3)), topic = any(fresh); this.asked.push(topic); if (this.asked.length > TOPICS.length - 4) this.asked.shift(); this.#ask(topic); } else { this.#say(t.p, any(GOODBYES)); t.p.wave = 0.01; this.#close(); } }
   }
 
   update(dt) {

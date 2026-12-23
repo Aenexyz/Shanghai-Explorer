@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { isModelled } from './bund3d.js';
 import { GeometryBucket } from '../core/GeometryBucket.js';
 import { CollisionWorld } from '../core/collision.js';
-import { seeded, clamp } from '../core/math.js';
+import { seeded, clamp, smoothstep } from '../core/math.js';
+import { pools, surface } from './surface.js';
 import { unpack, nearBuilding, farBuilding } from './polyBuildings.js';
 import { addLandmarks } from './landmarks3d.js';
 import { addAirport } from './airport3d.js';
@@ -150,7 +151,14 @@ export class City {
       if (rack) { const k = colors[Math.floor(r() * 3)]; for (let n = -2; n <= 1; n++) Bk.push({ matrix: new THREE.Matrix4().makeRotationY(a + 0.25).setPosition(fx + ax * (n + 0.5) * 0.7, KERB, fz + az * (n + 0.5) * 0.7), color: k }); c.addBox(fx, fz, 2.9, 1.5, { rot: a, h: 1 }); continue; }
       const kind = roll < 0.36 ? 0 : roll < 0.48 ? 1 : 2, key = Math.floor(fx / this.size) + ',' + Math.floor(fz / this.size); if (!this.furniture.has(key)) this.furniture.set(key, []); this.furniture.get(key).push({ x: fx, z: fz, a: a + Math.PI, kind }); c.addBox(fx, fz, kind === 1 ? 1.1 : 1.9, 0.65, { rot: a, h: 1 });
     }
-    const { mats } = this.lib; this.lods = { trees: T.map((list, k) => new P.InstancedLOD(this.root, P.treeGeometry(1, k + 3), P.treeGeometry(0, k), mats.foliage, list)), lamps: new P.InstancedLOD(this.root, P.lampGeometry(), null, mats.prop, Ls), bikes: new P.InstancedLOD(this.root, P.shareBikeGeometry(), null, mats.prop, Bk) };
+    const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(22, 22).rotateX(-Math.PI / 2), this.lib.mats.pool, Math.max(1, Ls.length)); Ls.forEach((l, i) => pool.setMatrixAt(i, new THREE.Matrix4().makeTranslation(l.matrix.elements[12], KERB + 0.02, l.matrix.elements[14]))); pool.count = Ls.length; pool.frustumCulled = false; pool.renderOrder = 2; this.pool = pool; this.root.add(pool);
+    const { mats } = this.lib; this.lods = { trees: T.map((list, k) => new P.InstancedLOD(this.root, P.treeGeometry(1, k + 3), P.treeGeometry(0, k), mats.foliage, list)), lamps: new P.InstancedLOD(this.root, P.lampGeometry(), null, mats.lamp, Ls), bikes: new P.InstancedLOD(this.root, P.shareBikeGeometry(), null, mats.prop, Bk) };
+  }
+  /** Hand the nearest street lamps to the surface shader, and let the painted pools take over beyond them. */
+  lampsNear(x, z) {
+    if (!this.lampList || Math.hypot(this.lampAt[0] - x, this.lampAt[1] - z) > 12) { this.lampAt = [x, z]; this.lampList = this.lods.lamps.items.map(({ matrix: { elements: e } }) => [e[12], e[14]]).filter(([a, b]) => Math.hypot(a - x, b - z) < 80); }
+    const list = this.lampList.map(([a, b]) => [Math.hypot(a - x, b - z), a, b]).sort((p, q) => p[0] - q[0]), R = Math.max(14, Math.min(50, list[8]?.[0] ?? 50)); pools.centre.value.set(x, 0, z); pools.range.value = R;
+    surface.lamps.value.forEach((v, i) => { const l = list[i]; if (!l) v.w = 0; else v.set(l[1], KERB + 5.5, l[2], 1 - smoothstep(R * 0.7, R, l[0])); });
   }
   updateProps(x, z) { const q = this.q; this.lods.trees.forEach((t) => t.update(x, z, q.treeNear, q.propDistance)); this.lods.lamps.update(x, z, 0, q.propDistance * 0.7); this.lods.bikes.update(x, z, 0, q.propDistance * 0.35); }
 }

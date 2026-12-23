@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { GeometryBucket } from '../core/GeometryBucket.js';
 import { unpack, farBuilding } from './polyBuildings.js';
+import { surface } from './surface.js';
+import { lightAt } from './daylight.js';
 
-const HAZE = '#d3e4ea';
+const HAZE = '#d3e4ea', tmp = new THREE.Color();
 
 /** Sky, sun, reflections and the far skyline. */
 export class Sky {
@@ -11,17 +13,23 @@ export class Sky {
     scene.fog = new THREE.FogExp2(HAZE, 0.00105);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(5200, 24, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sun: { value: new THREE.Vector3(-0.62, 0.86, 0.36).normalize() } },
+      uniforms: { sun: { value: new THREE.Vector3(-0.62, 0.86, 0.36).normalize() }, moon: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 1 }, glow: { value: 1 }, night: { value: 0 } },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 sun;
+      fragmentShader: `varying vec3 d; uniform vec3 sun, moon; uniform float day, glow, night;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
         float fbm(vec2 p){ return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.14+n(p*9.)*.07; }
-        void main(){ vec3 v = normalize(d); float y = max(v.y, 0.);
-          vec3 c = mix(vec3(.66,.79,.84), vec3(.13,.39,.70), pow(smoothstep(0.,.75,y), .7));
-          vec2 p = v.xz/(y+.16)*1.25; float k = smoothstep(.47,.78,fbm(p))*smoothstep(.03,.25,y);
-          c = mix(c, mix(vec3(.98,.95,.91), vec3(.80,.86,.91), fbm(p+.35)), k*.88);
-          float s = max(dot(v, sun), 0.); c += vec3(1.,.82,.55)*(pow(s,900.)*3. + pow(s,14.)*.16);
+        float star(vec3 v){ vec3 a = abs(v); vec2 q = a.y > a.x && a.y > a.z ? v.xz/a.y : a.x > a.z ? v.yz/a.x + 7. : v.xy/a.z + 13.; q *= 75.; vec2 c = floor(q); float r = h(c); vec2 o = vec2(h(c+3.1), h(c+8.7))*.6 + .2; return step(.93, r) * smoothstep(.13, .02, distance(fract(q), o)) * (.35 + 9.*(r-.93)); }
+        void main(){ vec3 v = normalize(d); float y = max(v.y, 0.), side = dot(normalize(v.xz + 1e-4), normalize(sun.xz + 1e-4))*.5 + .5;
+          vec3 noon = mix(vec3(.66,.79,.84), vec3(.13,.39,.70), pow(smoothstep(0.,.75,y), .7));
+          vec3 dusk = mix(mix(vec3(.72,.56,.60), vec3(1.,.60,.32), side*side), vec3(.20,.29,.52), pow(smoothstep(0.,.62,y), .55));
+          vec3 dark = mix(vec3(.13,.16,.27), vec3(.03,.05,.12), pow(smoothstep(0.,.55,y), .5)) + vec3(.20,.12,.05)*exp(-y*11.);
+          vec3 c = mix(mix(dark, dusk, glow), noon, day);
+          vec2 p = v.xz/(y+.16)*1.25; float f = fbm(p), k = smoothstep(.47,.78,f)*smoothstep(.03,.25,y);
+          vec3 cloud = mix(mix(vec3(.11,.13,.20), mix(vec3(.52,.42,.52), vec3(1.,.62,.44), side), glow), mix(vec3(.98,.95,.91), vec3(.80,.86,.91), fbm(p+.35)), day);
+          c += vec3(.9,.94,1.) * star(v) * night * (1.-k) * smoothstep(.04,.3,y); c = mix(c, cloud, k*.88);
+          float s = max(dot(v, sun), 0.), up = smoothstep(-.02,.03,v.y); c += mix(vec3(1.,.55,.22), vec3(1.,.82,.55), day)*(pow(s,900.)*3.*up + pow(s,14.)*mix(.30,.16,day))*max(day, glow);
+          float m = dot(v, moon); c += vec3(.93,.95,1.) * night * (smoothstep(.99955,.99975,m)*(.75 + .25*n(v.xz*160.)) + pow(max(m,0.),260.)*.18 + pow(max(m,0.),18.)*.05) * (1.-k*.7);
           gl_FragColor = vec4(pow(max(c, 0.), vec3(2.2)), 1.);
           #include <colorspace_fragment>
         }`,
@@ -31,13 +39,23 @@ export class Sky {
     this.sun = new THREE.DirectionalLight('#ffe4c0', 4.4);
     this.offset = new THREE.Vector3(-0.62, 0.86, 0.36).normalize().multiplyScalar(140);
     this.sun.shadow.camera.near = 10; this.sun.shadow.camera.far = 330; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
-    scene.add(this.sun, this.sun.target, new THREE.HemisphereLight('#dbe4ec', '#a3988a', 2.45));
+    scene.add(this.sun, this.sun.target, (this.hemi = new THREE.HemisphereLight('#dbe4ec', '#a3988a', 2.45)));
 
     const pmrem = new THREE.PMREMGenerator(renderer), env = new THREE.Scene(), copy = dome.clone(); copy.scale.setScalar(0.015); env.add(copy);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(70, 24), new THREE.MeshBasicMaterial({ color: '#8d8a84' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -4; env.add(floor);
     for (let i = 0; i < 46; i++) { const t = (i / 46) * 6.283, k = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, d = 24 + k * 18, h = 5 + ((k * 7.3) % 1) * 15, b = new THREE.Mesh(new THREE.BoxGeometry(3 + k * 3, h, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.09 + k * 0.03, 0.12, 0.26 + ((k * 3.7) % 1) * 0.3) })); b.position.set(Math.cos(t) * d, h / 2 - 4, Math.sin(t) * d); b.lookAt(0, h / 2 - 4, 0); env.add(b); } // rooftops for windows to reflect
-    scene.environment = pmrem.fromScene(env, 0.004, 0.1, 200).texture; scene.environmentIntensity = 0.9; lib.mats.water.envMap = scene.environment; lib.mats.water.envMapIntensity = 0.32; pmrem.dispose();
+    scene.environment = pmrem.fromScene(env, 0.004, 0.1, 200).texture; scene.environmentIntensity = 0.9; lib.mats.water.envMap = scene.environment; this.mats = lib.mats; pmrem.dispose();
     this.#skyline(lib, skyline);
+  }
+
+  /** Set the whole sky and every light for an hour of the day. */
+  setTime(hour) {
+    const l = lightAt(hour), u = this.dome.material.uniforms, mix3 = (out, n, d, k) => out.set(n).lerp(tmp.set(d), l.glow * (1 - l.day)).lerp(tmp.set(k), l.day); this.light = l;
+    u.sun.value.set(...l.sun); u.moon.value.set(-l.sun[0] * 0.8, Math.max(0.12, -l.sun[1]), -0.45).normalize(); u.day.value = l.day; u.glow.value = l.glow; u.night.value = 1 - l.glow; surface.night.value = l.night; surface.flood.value = this.lujiazui.visible ? l.night : 0;
+    const moon = l.sunlight <= 0, dir = this.offset.copy(moon ? u.moon.value : u.sun.value); dir.y = Math.max(dir.y, 0.2); dir.normalize(); surface.sun.value.copy(dir); dir.multiplyScalar(140);
+    if (moon) { this.sun.color.set('#9db4ea'); this.sun.intensity = 0.85 * l.moonlight; } else { this.sun.color.set('#ffe4c0').lerp(tmp.set('#ff9148'), l.warm); this.sun.intensity = 4.4 * l.sunlight; }
+    mix3(this.hemi.color, '#7488bd', '#e3b9ae', '#dbe4ec'); mix3(this.hemi.groundColor, '#4a4653', '#8f7a78', '#a3988a'); this.hemi.intensity = 2.45 - 1.38 * l.dark; mix3(this.scene.fog.color, '#1c2539', '#cf9c86', HAZE);
+    this.scene.environmentIntensity = 0.9 - 0.74 * l.dark; const m = this.mats; m.water.envMapIntensity = 0.32 - 0.27 * l.dark; m.signs.emissiveIntensity = 0.75 * l.night; m.hotels.emissiveIntensity = 0.9 * l.night; m.plates.emissiveIntensity = 0.28 * l.night;
   }
 
   setShadows(size, radius) {

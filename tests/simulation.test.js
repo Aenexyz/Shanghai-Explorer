@@ -76,12 +76,16 @@ import { PLACES as EVERY } from '../src/world/places.js';
 import { PHOTO_INFO } from '../src/world/photoInfo.js';
 test('every landmark has a picture with a credit', () => { for (const p of EVERY) { assert.ok(existsSync(new URL(`../src/photos/${p.id}.jpg`, import.meta.url)), `${p.en} has no picture`); const i = PHOTO_INFO[p.id]; assert.ok(i?.credit && i.licence && i.page.startsWith('https://'), p.en); } });
 
-import { GOODBYES, GREETINGS, LEFT, LOCALS, TOPICS } from '../src/game/talk.js';
+import { GOODBYES, GREETINGS, LEFT, LOCALS, TIMED, timed, TOPICS } from '../src/game/talk.js';
 test('every conversation has two complete answers, each with a reply', () => {
   const full = (l) => assert.ok(l.length === 3 && l.every((s) => s.trim()) && /[\u4e00-\u9fff]/.test(l[1]) && !/[\u4e00-\u9fff]/.test(l[0] + l[2]), l.join('|'));
-  for (const q of [...GREETINGS, ...TOPICS]) { full(q.say); assert.equal(q.options.length, 2); for (const o of q.options) { full(o.line); full(o.reply); } } [...GOODBYES, ...LEFT].forEach(full); assert.ok(TOPICS.length >= 10 && LOCALS.length >= 7);
+  for (const q of [...GREETINGS, ...TIMED.map((x) => x.topic), ...TOPICS]) { full(q.say); assert.equal(q.options.length, 2); for (const o of q.options) { full(o.line); full(o.reply); } } [...GOODBYES, ...LEFT].forEach(full); assert.equal(timed(12), undefined); assert.equal(timed(2), TIMED[1].topic); assert.ok(TOPICS.length >= 10 && LOCALS.length >= 7);
 });
 
 test('nobody speaks with the northern -r ending', () => {
   for (const f of ['game/talk.js', 'game/speech.js', 'game/destinations.js', 'data/hotelPinyin.json']) { const s = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.ok(!s.includes('儿'), f); assert.deepEqual((s.match(/[\p{L}’]*[āáǎàēéěèīíǐìōóǒòūúǔù][a-z]*r(?!\p{L})/gu) ?? []).filter((w) => !/èr$/.test(w)), [], f); }
 });
+
+import { clock, DAY, lightAt, NIGHT, tick } from '../src/world/daylight.js';
+test('a full day takes the planned time and comes back round', () => { let h = 12, t = 0, wrapped = false; while (!(wrapped && h >= 12) && t < 3000) { const n = tick(h, 0.1); assert.ok(n >= 0 && n < 24); if (n < h) wrapped = true; h = n; t += 0.1; } assert.ok(Math.abs(t - (DAY + NIGHT)) < 2, String(t)); assert.equal(clock(14.5), '14:30'); assert.equal(clock(23.99), '23:50'); });
+test('light changes smoothly, bright at noon and lamps on at night', () => { const noon = lightAt(12), midnight = lightAt(0); assert.ok(noon.sunlight > 0.99 && noon.night === 0); assert.ok(midnight.sunlight === 0 && midnight.night === 1 && midnight.moonlight > 0.9); let last = lightAt(0); for (let h = 0.02; h <= 24; h += 0.02) { const l = lightAt(h); for (const k of ['day', 'glow', 'sunlight', 'moonlight', 'night', 'dark']) assert.ok(l[k] >= 0 && l[k] <= 1 && Math.abs(l[k] - last[k]) < 0.13, `${k} at ${h}`); assert.ok(!(l.sunlight > 0 && l.moonlight > 0)); last = l; } });

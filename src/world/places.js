@@ -22,3 +22,8 @@ export const PLACES = [
 ];
 export const SPAWN = { airport: { x: -34, z: 228, heading: 3.0 }, bund: { x: -36, z: -199, heading: 1.62 } };
 export const BIKE_SPAWN = { airport: { x: -30, z: 226, heading: 3.2 }, bund: { x: -32.5, z: -202.5, heading: 1.8 } };
+
+/** Floating pictures that are not landmarks to find. `night` ones only show after dark; `focus` is the part of a tall picture to show, 0 top to 1 bottom. */
+export const PICTURES = [
+  { district: 'bund', id: 'bundnight', x: 106, z: 128, night: true, focus: 0.36 },
+];

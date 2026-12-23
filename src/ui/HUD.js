@@ -21,6 +21,7 @@ export class HUD {
     $('photoBtn').onclick = on.photo; $('photoClose').onclick = on.resume;
     for (const id of ['map', 'pause', 'photo', 'station', 'garage']) $(id).addEventListener('pointerdown', (e) => { if (e.target.id === id) on.resume(); });
     $('quality').onclick = (e) => e.target.dataset.q && on.setting('quality', e.target.dataset.q);
+    $('daytime').onclick = (e) => e.target.dataset.t && on.setting('daytime', e.target.dataset.t);
     for (const [id, key] of [['adaptive', 'adaptive'], ['showFps', 'showFps'], ['invert', 'invertY'], ['sound', 'sound'], ['voices', 'voices'], ['english', 'english']]) $(id).onchange = (e) => on.setting(key, e.target.checked);
     $('sens').oninput = (e) => on.setting('sensitivity', +e.target.value);
   }
@@ -80,11 +81,14 @@ export class HUD {
   fade(on) { $('fade').classList.toggle('on', on); }
   photoPrompt(on) { if (this.last.prompt !== on) { this.last.prompt = on; $('photoBtn').hidden = !on; } }
   fillPhoto(p, src) { const [head, note, credit] = $('photo').querySelector('figcaption').children; $('photoImg').src = src; $('photoImg').alt = `${p.en}. ${p.note}`; head.children[0].textContent = p.zh; head.children[1].textContent = p.en; note.textContent = p.note; credit.replaceChildren();
+    if (p.supplied) { credit.textContent = 'Picture supplied by the maker of this game'; return; }
     if (!p.credit) { credit.textContent = 'Picture taken in the game'; return; }
     const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
     credit.append('Photo: ', link(p.credit, p.page), ', ', p.licenceUrl ? link(p.licence, p.licenceUrl) : p.licence, ', via Wikimedia Commons, resized');
   }
+  clock(t) { if (this.last.clock !== t) { this.last.clock = t; $('clock').textContent = t; } }
   settings(s) {
+    for (const b of $('daytime').children) { b.classList.toggle('on', b.dataset.t === s.daytime); b.setAttribute('aria-pressed', b.dataset.t === s.daytime); }
     for (const b of $('quality').children) { b.classList.toggle('on', b.dataset.q === s.quality); b.setAttribute('aria-pressed', b.dataset.q === s.quality); }
     $('adaptive').checked = s.adaptive; $('showFps').checked = s.showFps; $('invert').checked = s.invertY; $('sound').checked = s.sound; $('voices').checked = s.voices; $('english').checked = s.english; $('sens').value = s.sensitivity; $('fps').hidden = !s.showFps;
   }
