@@ -12,7 +12,7 @@ import { Navigator, follow as along } from './core/nav.js';
 import { Motorbike } from './entities/Motorbike.js';
 import { Passengers } from './game/Passengers.js';
 import { destinations, HIGHWAY } from './game/destinations.js';
-import { buy, ITEMS, openWallet, packWallet, spec, topKmh } from './game/economy.js';
+import { buy, ITEMS, kerbWear, openWallet, packWallet, repair, spec, wearFor, WORN } from './game/economy.js';
 import { Bicycle } from './entities/Bicycle.js';
 import { Player } from './entities/Player.js';
 import { FollowCamera } from './core/FollowCamera.js';
@@ -42,7 +42,7 @@ export class Game {
       start: () => this.setState('playing'), resume: () => this.setState('playing'), pause: () => this.setState('paused'), openMap: () => this.setState('map'), closeMap: () => this.setState('playing'),
       reset: () => { this.#placeAt(this.city.district.spawn, this.city.district.bike); this.setState('playing'); },
       airport: async () => { this.hud.fade(true); await wait(480); this.enter('airport'); this.#placeAt(this.city.district.spawn, this.city.district.bike); await this.settle(this.player.x, this.player.z); this.pickTarget(); this.persist(); this.setState('playing'); this.hud.fade(false); },
-      job: () => this.action('use'), garage: () => this.setState('garage'), buy: (id) => this.buy(id), vehicle: (v) => this.useVehicle(v), dropOff: () => this.dropOff(),
+      job: () => this.action('use'), garage: () => this.setState('garage'), buy: (id) => this.buy(id), repair: () => this.repair(), vehicle: (v) => this.useVehicle(v), dropOff: () => this.dropOff(),
       metro: () => this.action('use'), skip: () => { if (this.state === 'ride' && !this.arriving) this.#arrive(); },
       photo: () => this.openPhoto(), bike: () => this.action('bike'), bell: () => this.action('bell'),
       target: (hit) => { this.setTarget(hit); this.setState('playing'); this.hud.hint(this.goal?.via ? `Take the metro to ${this.goal.via}` : `Follow the blue line to ${this.target.en}`); },
@@ -131,10 +131,20 @@ export class Game {
   openPhoto(p = this.landmarks.near) { if (!p || this.state !== 'playing') return; this.hud.fillPhoto(this.landmarks.info(p), this.landmarks.source(p)); this.sound.click(); this.setState('photo'); }
 
   // ------------------------------------------------------------------ rides and garage
-  fitVehicles() { for (const [id, v] of Object.entries(this.vehicles)) { v.spec = spec(this.wallet.owned, id); v.fit(this.wallet.owned); v.root.visible = v === this.bike; } }
+  fitVehicles() { for (const [id, v] of Object.entries(this.vehicles)) { v.spec = spec(this.wallet.owned, id, this.wallet.condition); v.fit(this.wallet.owned); v.root.visible = v === this.bike; } }
   otherDestinations() { return Object.entries(DISTRICTS).filter(([id]) => id !== this.city.id).flatMap(([id, d]) => destinations(id, d, new Navigator(d.data.graph))); }
   buy(id) {
     if (!buy(this.wallet, id)) return; this.sound.upgrade(); if (id === 'moto') { if (this.passengers.fare) this.motoNext = true; else this.useVehicle('moto'); } this.fitVehicles(); this.passengers.enter(); this.persist(); this.hud.show(this.state, this.settings, this); this.hud.wallet(this.wallet);
+  }
+  repair() { if (!repair(this.wallet)) return; this.warned = false; this.sound.upgrade(); this.fitVehicles(); this.persist(); this.hud.wallet(this.wallet); this.hud.show(this.state, this.settings, this); }
+  /** Crashes and kerbs wear the motorbike down. One crash counts once, by its hardest moment. */
+  #wear(dt) {
+    const w = this.wallet, s = this.bike.state, on = w.vehicle === 'moto' && this.player.riding; this.vehicles.moto.smoke(w.vehicle === 'moto' && w.condition < 30 ? 1 - w.condition / 30 : 0, dt); this.kerbIn = Math.max(0, (this.kerbIn ?? 0) - dt);
+    const c = (this.crash ??= { left: 0, worst: 0, lost: 0 }); c.left -= dt; if (c.left <= 0) c.worst = c.lost = 0; if (!on || w.condition <= 0) return;
+    let loss = wearFor(s.impact); if (loss > c.worst) { const more = loss - c.worst; if (!c.worst) c.left = 0.9; c.worst = loss; loss = more; if (c.worst > 3) this.sound.crash(Math.min(1, c.worst / 20)); } else loss = 0;
+    const hit = loss; if (!this.kerbIn && kerbWear(s.kerb)) { loss += kerbWear(s.kerb); this.kerbIn = 0.6; this.sound.bump(); } if (!loss) return;
+    c.lost += Math.min(loss, w.condition); w.condition = Math.max(0, w.condition - loss); this.fitVehicles(); this.hud.damaged();
+    const now = Math.ceil(w.condition); if (!now) { this.hud.hint('Your motorbike broke down! Open the garage to repair it.', 5200); this.persist(); } else if (w.condition < WORN && !this.warned) { this.warned = true; this.hud.hint(`Motorbike at ${now}% and losing speed. Repair it in the garage.`, 4600); } else if (hit && c.lost >= 3) this.hud.hint(`Crash! Motorbike −${Math.round(c.lost)}%`, 2200);
   }
   useVehicle(id) {
     if (id === this.wallet.vehicle || (id === 'moto' && !this.wallet.owned.has('moto')) || this.passengers.fare) return; const from = this.bike, to = this.vehicles[id], p = this.player, s = from.state; to.place(s.x, s.z, s.heading); to.ridden = from.ridden; to.stand = from.stand; from.ridden = false; this.wallet.vehicle = id; this.bike = p.bike = to; this.fitVehicles(); to.sync(0, this.city); if (p.blend === 1) p.update(0.0001, { throttle: 0, brake: 0, steer: 0, moveX: 0, moveY: 0 }, 0); this.sound.engine(-1); this.passengers.enter(); this.hud.wallet(this.wallet); this.persist(); if (this.state === 'garage') this.hud.show(this.state, this.settings, this);
@@ -177,7 +187,7 @@ export class Game {
   update(dt) {
     this.time += dt; const { player, follow, camera } = this;
     if (this.state === 'title') { const tall = camera.aspect < 1, q = this.city.district.title, a = q.a - (tall ? 0.06 : 0) + Math.sin(this.time * 0.07) * (tall ? 0.03 : 0.07); camera.position.set(q.x + Math.sin(this.time * 0.05) * 2, q.y, q.z); camera.lookAt(camera.position.x + Math.sin(a) * 30, q.y + 6.5, camera.position.z + Math.cos(a) * 30); player.update(dt, { moveX: 0, moveY: 0 }, 0); }
-    else if (this.state === 'playing') { const input = this.input.read(); if (this.passengers.fare && !this.passengers.fare.aboard) Object.assign(input, { throttle: 0, brake: 0, steer: 0 }); player.update(dt, input, follow.yaw); follow.update(dt, player); this.passengers.update(dt); if (this.state !== 'playing') return; this.sound.engine(player.riding && this.wallet.vehicle === 'moto' ? player.speed : -1, input.throttle); this.#navigate(dt); this.saveTimer += dt; if (this.saveTimer > 5) { this.saveTimer = 0; this.persist(); } this.#discover(); this.landmarks.update(dt, player, camera); this.door = this.#doorNear(); const job = this.passengers.near; this.hud.jobPrompt(job, player.riding, job && this.passengers.price(job.offer)); this.hud.metroPrompt(!!this.door && !job && !this.passengers.fare); this.hud.photoPrompt(!!this.landmarks.near && !this.door && !job); if (this.bike.state.impact > 1.6) this.sound.bump(); this.hud.update(dt, { player, city: this.city, target: this.target, goal: this.goal, found: this.found, isHotelFound: this.isHotelFound, route: this.route, yaw: follow.yaw, people: this.passengers.marks, fare: this.passengers.fare, moto: this.wallet.vehicle === 'moto' }); }
+    else if (this.state === 'playing') { const input = this.input.read(); if (this.passengers.fare && !this.passengers.fare.aboard) Object.assign(input, { throttle: 0, brake: 0, steer: 0 }); player.update(dt, input, follow.yaw); this.#wear(dt); follow.update(dt, player); this.passengers.update(dt); if (this.state !== 'playing') return; this.sound.engine(player.riding && this.wallet.vehicle === 'moto' ? player.speed : -1, input.throttle); this.#navigate(dt); this.saveTimer += dt; if (this.saveTimer > 5) { this.saveTimer = 0; this.persist(); } this.#discover(); this.landmarks.update(dt, player, camera); this.door = this.#doorNear(); const job = this.passengers.near; this.hud.jobPrompt(job, player.riding, job && this.passengers.price(job.offer)); this.hud.metroPrompt(!!this.door && !job && !this.passengers.fare); this.hud.photoPrompt(!!this.landmarks.near && !this.door && !job); if (this.bike.state.impact > 1.6) this.sound.bump(); this.hud.update(dt, { player, city: this.city, target: this.target, goal: this.goal, found: this.found, isHotelFound: this.isHotelFound, route: this.route, yaw: follow.yaw, people: this.passengers.marks, fare: this.passengers.fare, moto: this.wallet.vehicle === 'moto', condition: this.wallet.condition }); }
     else if (this.state === 'ride') { this.ride.update(dt, this.input.read()); this.hud.rideUpdate(this.ride); this.sound.train(clamp(this.ride.speed / 44, 0, 1)); if (this.ride.done && !this.arriving) this.#arrive(); return; }
     const cx = this.state === 'title' ? camera.position.x + 14 : player.x, cz = this.state === 'title' ? camera.position.z : player.z; this.sky.follow(cx, cz, camera.position);
     this.lodTimer -= dt; if (this.lodTimer <= 0) { this.lodTimer = 0.4; this.city.updateProps(cx, cz); const l = this.perChunk.last; if (!l || Math.hypot(l[0] - cx, l[1] - cz) > 18) { this.perChunk.last = [cx, cz]; this.city.plan(cx, cz); } }

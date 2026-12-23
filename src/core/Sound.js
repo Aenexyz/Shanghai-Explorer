@@ -23,6 +23,7 @@ export class Sound {
   speak(zh, [pitch, rate] = [1, 1]) { if (!this.on || this.voices === false || !window.speechSynthesis) return; try { const s = window.speechSynthesis, u = new SpeechSynthesisUtterance(zh); const voice = s.getVoices().find((x) => /^zh[-_]CN/i.test(x.lang)) ?? s.getVoices().find((x) => /^zh/i.test(x.lang)); if (!voice && s.getVoices().length) return; if (voice) u.voice = voice; u.lang = 'zh-CN'; u.pitch = pitch; u.rate = rate * 0.92; u.volume = 0.9; s.cancel(); s.speak(u); } catch { /* the words are still on screen */ } }
   bell() { for (const t of [0, 0.13]) for (const [f, g] of [[2093, 0.09], [3320, 0.05], [5270, 0.02]]) this.#tone(f, t, 0.7, g); }
   discover() { [587, 740, 880, 1175].forEach((f, i) => this.#tone(f, i * 0.09, 0.6, 0.06, 'triangle')); }
+  crash(hard = 1) { const c = this.#ctx(); if (!c) return; const n = Math.floor(c.sampleRate * 0.35), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6; g.gain.value = 0.18 + 0.22 * hard; s.connect(f).connect(g).connect(c.destination); s.start(); this.#tone(70, 0, 0.25, 0.25, 'triangle'); this.#tone(1240, 0.03, 0.22, 0.04 * hard, 'square'); }
   bump() { this.#tone(90, 0, 0.16, 0.2, 'triangle'); }
   click() { this.#tone(420, 0, 0.07, 0.05, 'square'); }
 }

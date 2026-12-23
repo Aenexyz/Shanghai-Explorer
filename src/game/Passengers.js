@@ -50,6 +50,7 @@ export class Passengers {
 
   accept() {
     const p = this.near, { player, bike, wallet, hud, sound } = this.game; if (!p || this.fare || !player.riding) return false; if (p.offer.locked) { this.say(p, 'far', this.#vars(p.offer)); hud.hint(`This trip needs ${p.offer.locked} km/h. See the garage.`, 3600); return false; }
+    if (wallet.vehicle === 'moto' && wallet.condition <= 0) { hud.hint('Your motorbike has broken down. Repair it in the garage, or use your bicycle.', 4600); return false; }
     const o = p.offer; this.fare = { person: p, ...o, price: this.price(o), mood: 0.92, time: 0, allow: patience(o.metres, Math.min(topKmh(wallet.owned, wallet.vehicle), 80)), aboard: false, chatAt: 9, last: 0, bumps: 0 }; p.state = 'board'; p.blend = 0; p.offer = null; bike.state.speed = 0; this.near = null; sound.click(); this.game.fareChanged(); return true;
   }
   cancel() { const f = this.fare; if (!f) return; const p = f.person; this.say(p, 'cancel'); this.#off(p); this.fare = null; this.game.fareChanged(); }

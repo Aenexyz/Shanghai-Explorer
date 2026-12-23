@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <title>Shanghai Explorer</title>
-  <meta name="claude:search" content="Shanghai Explorer is a 3D third-person exploration game. You arrive at Pudong Airport, take metro Line 2 into town, and walk, run or ride a bicycle through central Shanghai, built from real OpenStreetMap streets and building footprints: Nanjing Road, the Bund, Waibaidu Bridge and Yu Garden, with the Lujiazui skyline across the river. It has route guidance, a zoomable map, landmarks and hotels to discover, photos that open full size, and keyboard, mouse and touch controls. Locals speaking Mandarin in pinyin hail you for rides on the passenger seat of your bicycle; they pay coins, which buy upgrades and a motorbike that unlocks farther trips. No combat." />
+  <meta name="claude:search" content="Shanghai Explorer is a 3D third-person exploration game. You arrive at Pudong Airport, take metro Line 2 into town, and walk, run or ride a bicycle through central Shanghai, built from real OpenStreetMap streets and building footprints: Nanjing Road, the Bund, Waibaidu Bridge and Yu Garden, with the Lujiazui skyline across the river. It has route guidance, a zoomable map, landmarks and hotels to discover, photos that open full size, and keyboard, mouse and touch controls. Locals speaking Mandarin in pinyin hail you for rides on the passenger seat of your bicycle; they pay coins, which buy upgrades and a motorbike that unlocks farther trips. Crashes and kerbs wear the motorbike down until it is repaired. No combat." />
   <meta name="theme-color" content="#0b4ea2" />
 </head>
 <body>
@@ -27,6 +27,7 @@
     <div id="dash">
       <div id="speed"><b>0</b><span>km/h</span></div>
       <div id="mode"><svg viewBox="0 0 24 24"><use href="#i-walk" /></svg><span>Walking</span></div>
+      <div id="cond" role="img" hidden><svg viewBox="0 0 24 24"><use href="#i-wrench" /></svg><b>100%</b></div>
     </div>
 
     <div id="stick"><div id="knob"></div></div>
@@ -92,7 +93,7 @@
 
   <section id="garage" class="screen modal" hidden role="dialog" aria-label="Garage">
     <div class="sheet"><div class="row head"><div><h2>Garage</h2><span id="garageStats"></span></div><b id="garageCoins"></b><button id="garageClose" class="round" aria-label="Close the garage"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></div>
-      <div id="fleet"></div><h3>Upgrades</h3><ul id="shop"></ul></div>
+      <div id="fleet"></div><div id="repairs" hidden><h3>Condition</h3><ul id="repair"></ul></div><h3>Upgrades</h3><ul id="shop"></ul></div>
   </section>
   <section id="station" class="screen modal" hidden role="dialog" aria-label="Metro station">
     <div class="sheet"><div class="row head"><div><h2 id="stationName"></h2><span id="stationZh" lang="zh"></span></div><button id="stationClose" class="round" aria-label="Leave the station"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></div><h3>Where to?</h3><ul id="trips"></ul></div>

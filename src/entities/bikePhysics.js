@@ -2,7 +2,7 @@ import { clamp, damp, lerp, angleDelta } from '../core/math.js';
 
 export const BIKE = { wheelbase: 1.06, top: 40 / 3.6, reverse: 1.3, accel: 3.6, brake: 9.5, radius: 0.3 };
 
-export const newBikeState = (x, z, heading) => ({ x, z, heading, speed: 0, steer: 0, lean: 0, wheel: 0, crank: 0, impact: 0 });
+export const newBikeState = (x, z, heading) => ({ x, z, heading, speed: 0, steer: 0, lean: 0, wheel: 0, crank: 0, impact: 0, kerb: 0 });
 
 /**
  * Bicycle model: speed along the heading, turning set by steering angle and wheelbase.
@@ -16,7 +16,7 @@ export function stepBike(s, input, dt, collision, spec = BIKE) {
     else s.speed = Math.max(-BIKE.reverse, s.speed - 1.6 * input.brake * dt); // walk it backwards
   } else if (input.throttle > 0) {
     if (s.speed < 0) s.speed = Math.min(0, s.speed + BIKE.brake * dt);
-    s.speed = Math.min(top, s.speed + accel * input.throttle * (1 - Math.pow(clamp(s.speed / top, 0, 1), 2) * 0.96) * dt * (input.boost ? 1.6 : 1));
+    s.speed = s.speed > top ? Math.max(top, s.speed - 6 * dt) : Math.min(top, s.speed + accel * input.throttle * (1 - Math.pow(clamp(s.speed / top, 0, 1), 2) * 0.96) * dt * (input.boost ? 1.6 : 1));
   } else {
     const drag = (0.32 + 0.045 * Math.abs(s.speed)) * dt * 1.6;
     s.speed = Math.abs(s.speed) <= drag ? 0 : s.speed - Math.sign(s.speed) * drag;

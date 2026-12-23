@@ -6,6 +6,16 @@ const STEEL = '#cfd4d6', DARK = '#2b2d30', RUBBER = '#1f2123', SEAT = '#2a2422';
 
 /** A small Shanghai commuter motorbike with a long two-person seat. Same handles as the bicycle. */
 export class Motorbike extends Bicycle {
+  /** Smoke from the engine: `amount` 0 to 1. */
+  smoke(amount, dt) {
+    if (!amount && !this.puffs?.some((p) => p.visible)) return;
+    if (!this.puffs) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const map = new THREE.CanvasTexture(c);
+      this.puffs = Array.from({ length: 12 }, (_, i) => { const p = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#26282b', transparent: true, depthWrite: false })); p.visible = false; p.age = 1 + i; this.root.parent.add(p); return p; }); this.puffIn = 0;
+    }
+    this.puffIn -= dt; if (amount && this.root.visible && this.puffIn <= 0) { this.puffIn = 0.26 - amount * 0.13; const p = this.puffs.find((q) => !q.visible); if (p) { p.visible = true; p.age = 0; p.position.set(0.18, 0.5, -0.45).applyMatrix4(this.root.matrixWorld); p.drift = (Math.random() - 0.5) * 0.3; } }
+    for (const p of this.puffs) { if (!p.visible) continue; p.age += dt / 1.4; if (p.age >= 1) { p.visible = false; continue; } p.position.y += dt * 0.75; p.position.x += p.drift * dt; p.scale.setScalar(0.24 + p.age * 1.05); p.material.opacity = (0.5 + amount * 0.42) * (1 - p.age) * Math.min(1, p.age * 8); }
+  }
   build(lib, part, mark) {
     const PAINT = '#a3231f', CREAM = '#efe4cb', T = (B, a, b, r = 0.02, c = STEEL, m = 'metal') => B.tube(m, r, a, b, c, 8), R = 0.3, back = [0, R, -0.62], up = 0.62; this.base = 1.24; this.wheelR = R; this.hip = 0.93; this.passengerHip = 0.95; this.leanForward = 0.12; this.motor = true;
     const wheel = (B) => { B.add('solid', new THREE.TorusGeometry(0.255, 0.046, 10, 36), { ry: Math.PI / 2, color: RUBBER }); B.add('metal', new THREE.TorusGeometry(0.212, 0.016, 6, 36), { ry: Math.PI / 2, color: STEEL }); B.cyl('metal', 0.075, 0.075, 0.12, 0, -0.06, 0, '#8d9396', { rz: Math.PI / 2, seg: 18 }); for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, o = i % 2 ? 0.045 : -0.045; B.tube('metal', 0.003, [o, Math.sin(a + 0.4) * 0.07, Math.cos(a + 0.4) * 0.07], [0, Math.sin(a) * 0.212, Math.cos(a) * 0.212], STEEL, 4); } };

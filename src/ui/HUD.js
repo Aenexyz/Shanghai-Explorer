@@ -1,14 +1,16 @@
 import { PLACES as ALL } from '../world/places.js';
 import { DISTRICTS, HOTEL_COUNT } from '../world/districts.js';
 import { MapView } from './MapView.js';
-import { canBuy, ITEMS, rating, topKmh } from '../game/economy.js';
+import { canBuy, effectiveKmh, ITEMS, rating, repairQuote, topKmh, WORN } from '../game/economy.js';
 
 const $ = (id) => document.getElementById(id);
 const meters = (d) => (d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 5) * 5} m`);
 const HELP = {
-  desktop: [['W A S D', 'Walk, or pedal and steer'], ['Shift', 'Run, or pedal harder'], ['B', 'Get on or off the bicycle'], ['E', 'Pick up a passenger, open a picture, or enter the metro'], ['S or Space', 'Brake'], ['R', 'Ring the bell'], ['Mouse', 'Look around; scroll to zoom'], ['G', 'Garage'], ['M / P', 'Map / pause']],
-  touch: [['Orange people', 'Ride up, stop, and take them along'], ['¥ button', 'Garage and upgrades'], ['Left stick', 'Walk, or steer the bicycle'], ['Drag the view', 'Look around'], ['Tap a picture', 'Enlarge it'], ['Run', 'Switch running on or off'], ['Ride', 'Get on or off the bicycle'], ['Pedal, Brake', 'Hold to speed up or slow down']],
+  desktop: [['W A S D', 'Walk, or pedal and steer'], ['Shift', 'Run, or pedal harder'], ['B', 'Get on or off the bicycle'], ['E', 'Pick up a passenger, open a picture, or enter the metro'], ['S or Space', 'Brake'], ['R', 'Ring the bell'], ['Mouse', 'Look around; scroll to zoom'], ['G', 'Garage, upgrades and repairs'], ['M / P', 'Map / pause']],
+  touch: [['Orange people', 'Ride up, stop, and take them along'], ['¥ button', 'Garage, upgrades and repairs'], ['Left stick', 'Walk, or steer the bicycle'], ['Drag the view', 'Look around'], ['Tap a picture', 'Enlarge it'], ['Run', 'Switch running on or off'], ['Ride', 'Get on or off the bicycle'], ['Pedal, Brake', 'Hold to speed up or slow down']],
 };
+
+const tone = (v) => (v >= WORN ? 'var(--green)' : v > 15 ? '#b86e00' : 'var(--red)');
 
 /** Everything drawn over the 3D view. Knows nothing about rendering or physics. */
 export class HUD {
@@ -63,9 +65,16 @@ export class HUD {
   fillGarage(game) {
     const w = game.wallet, r = rating(w), busy = !!game.passengers.fare, mk = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: cls ?? '' }), icon = (id) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); s.setAttribute('viewBox', '0 0 24 24'); u.setAttribute('href', '#i-' + id); s.append(u); return s; };
     $('garageCoins').textContent = `¥${w.coins}`; $('garageStats').textContent = w.trips ? `${w.trips} ${w.trips === 1 ? 'trip' : 'trips'}, ¥${w.earned} earned, rating ${r.toFixed(1)}` : 'Give someone a ride to earn your first coins';
-    $('fleet').replaceChildren(...['bike', 'moto'].map((id) => { const own = id === 'bike' || w.owned.has('moto'), on = w.vehicle === id, b = mk('button', '', on ? 'on' : ''); b.append(icon(id), mk('b', id === 'bike' ? 'Bicycle' : 'Motorbike'), mk('small', own ? `${topKmh(w.owned, id)} km/h` : 'Not bought yet')); b.disabled = !own || (busy && !on); b.setAttribute('aria-pressed', on); b.onclick = () => this.on.vehicle(id); return b; }));
+    $('fleet').replaceChildren(...['bike', 'moto'].map((id) => { const own = id === 'bike' || w.owned.has('moto'), on = w.vehicle === id, b = mk('button', '', on ? 'on' : ''); b.append(icon(id), mk('b', id === 'bike' ? 'Bicycle' : 'Motorbike'), mk('small', own ? `${Math.round(effectiveKmh(w.owned, id, w.condition))} km/h${id === 'moto' ? `, ${Math.ceil(w.condition)}%` : ''}` : 'Not bought yet')); b.disabled = !own || (busy && !on); b.setAttribute('aria-pressed', on); b.onclick = () => this.on.vehicle(id); return b; }));
+    const q = repairQuote(w), now = Math.ceil(w.condition), fine = now >= 100; $('repairs').hidden = !w.owned.has('moto');
+    if (!$('repairs').hidden) {
+      const li = mk('li', '', fine ? 'own' : ''), t = mk('div'), m = mk('i'), b = mk('button', fine ? 'Good' : `¥${q.cost || q.full}`, 'go'), part = !fine && q.cost && q.to < 100; m.append(mk('u')); m.firstChild.style.cssText = `width:${now}%;background:${tone(now)}`;
+      t.append(mk('b', part ? `Repair to ${Math.floor(q.to)}%` : 'Repair motorbike'), mk('small', fine ? 'Like new. Crashes and fast kerbs wear it down' : `${now ? `Condition ${now}%` : 'Broken down'}${now < WORN && now ? `, top speed down to ${Math.round(effectiveKmh(w.owned, 'moto', w.condition))} km/h` : ''}${part ? `. Full repair ¥${q.full}` : ''}`), m);
+      b.disabled = fine || !q.cost; b.setAttribute('aria-label', fine ? 'Motorbike is in good condition' : `Repair the motorbike to ${Math.floor(q.to)}% for ¥${q.cost}`); b.onclick = () => this.on.repair(); li.append(icon('wrench'), t, b); $('repair').replaceChildren(li);
+    }
     $('shop').replaceChildren(...ITEMS.map((i) => { const own = w.owned.has(i.id), need = i.needs && !w.owned.has(i.needs), li = mk('li', '', own ? 'own' : ''), b = mk('button', own ? 'Owned' : `¥${i.price}`, 'go'), t = mk('div'); t.append(mk('b', i.name), mk('small', need ? `Buy ${ITEMS.find((q) => q.id === i.needs).name} first` : i.note)); if (!own && !need && w.coins < i.price) { const m = mk('i'); m.append(mk('u')); m.firstChild.style.width = `${(w.coins / i.price) * 100}%`; t.append(m); } b.disabled = own || !canBuy(w, i.id); b.setAttribute('aria-label', own ? `${i.name}, owned` : `Buy ${i.name} for ¥${i.price}`); b.onclick = () => this.on.buy(i.id); li.append(icon(i.icon), t, b); return li; }));
   }
+  damaged() { const el = $('cond'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
   fade(on) { $('fade').classList.toggle('on', on); }
   photoPrompt(on) { if (this.last.prompt !== on) { this.last.prompt = on; $('photoBtn').hidden = !on; } }
   fillPhoto(p, src) { const [head, note, credit] = $('photo').querySelector('figcaption').children; $('photoImg').src = src; $('photoImg').alt = `${p.en}. ${p.note}`; head.children[0].textContent = p.zh; head.children[1].textContent = p.en; note.textContent = p.note; credit.replaceChildren();
@@ -92,6 +101,7 @@ export class HUD {
     this.#set('speed', 'speed', kmh, (el, v) => (el.firstElementChild.textContent = v));
     this.mood(game.fare); const mode = player.riding ? (game.moto ? 'Riding' : 'Cycling') : player.speed > 3 ? 'Running' : 'Walking';
     this.#set('mode', 'mode', mode, (el, v) => { el.lastElementChild.textContent = v; el.querySelector('use').setAttribute('href', { Cycling: '#i-bike', Riding: '#i-moto', Running: '#i-run', Walking: '#i-walk' }[v]); });
+    this.#set('cond', 'cond', game.moto && player.riding ? Math.ceil(game.condition) : -1, (el, v) => { el.hidden = v < 0; el.style.color = tone(v); el.lastElementChild.textContent = `${v}%`; el.setAttribute('aria-label', `Motorbike condition ${v}%`); });
     this.#set('pedal', 'moto', !!game.moto, (el, v) => { el.textContent = v ? 'Gas' : 'Pedal'; this.last.riding = null; });
     this.#set('bikeBtn', 'riding', player.riding, (el, v) => { el.lastElementChild.textContent = v ? 'Get off' : 'Ride'; el.querySelector('use').setAttribute('href', v ? '#i-walk' : game.moto ? '#i-moto' : '#i-bike'); document.body.classList.toggle('riding', v); document.body.classList.toggle('walking', !v); });
     if (target) { const aim = route?.aim ?? [target.x, target.z], a = Math.atan2(aim[0] - player.x, aim[1] - player.z); $('navArrow').firstElementChild.style.cssText = `transform-origin:12px 12px;transform:rotate(${yaw - a}rad)`; this.#set('navName', 'nav', game.goal?.label ?? (game.goal?.via ? `Metro to ${game.goal.via}` : target.en), text); this.#set('navDist', 'dist', meters(route?.left ?? Math.hypot(target.x - player.x, target.z - player.z)), text); }

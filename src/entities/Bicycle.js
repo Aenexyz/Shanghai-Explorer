@@ -74,9 +74,12 @@ export class Bicycle {
   get speed() { return this.state.speed; }
 
   update(dt, input, city) {
-    const n = Math.ceil((Math.abs(this.state.speed) * dt) / 0.24) || 1; let hit = 0; // short steps, so speed never carries it through a wall
-    for (let i = 0; i < n; i++) { stepBike(this.state, input, dt / n, city.collision, this.spec); hit = Math.max(hit, this.state.impact); } this.state.impact = hit; this.sync(dt, city);
+    const n = Math.ceil((Math.abs(this.state.speed) * dt) / 0.24) || 1; let hit = 0, kerb = 0; // short steps, so speed never carries it through a wall
+    for (let i = 0; i < n; i++) { stepBike(this.state, input, dt / n, city.collision, this.spec); hit = Math.max(hit, this.state.impact); if (this.motor && this.#onKerb(city)) kerb = Math.max(kerb, Math.abs(this.state.speed)); } this.state.impact = hit; this.state.kerb = kerb; this.sync(dt, city);
   }
+
+  /** One wheel up on the pavement, the other still on the road. */
+  #onKerb(city) { const s = this.state, x = (Math.sin(s.heading) * this.base) / 2, z = (Math.cos(s.heading) * this.base) / 2; return Math.abs(city.heightAt(s.x + x, s.z + z) - city.heightAt(s.x - x, s.z - z)) > 0.09; }
 
   place(x, z, heading) { Object.assign(this.state, newBikeState(x, z, heading), { wheel: this.state.wheel, crank: this.state.crank }); }
 

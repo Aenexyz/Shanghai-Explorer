@@ -14,6 +14,8 @@ Locals wave you down for a lift on the back of your bicycle. They speak Mandarin
 | Big engine, ¥700 | 80 km/h | anywhere in central Shanghai |
 | Racing engine, ¥1200 | 90 km/h | also between the city and the airport |
 
+Crashes and fast rides over kerbs wear the motorbike down. Below 40% it loses speed, below 30% it smokes, and at 0% it limps at 20 km/h and nobody will book it. The garage repairs it for ¥35 to ¥80 depending on the engine, or part of the way with fewer coins. The bicycle never wears out.
+
 There is no server or database. Progress is saved in the player's own browser. Prices, fares and speeds are all in `src/game/economy.js`; everything people say is in `src/game/speech.js`.
 
 Every push to `main` runs the tests and publishes the game through `.github/workflows/pages.yml`.
