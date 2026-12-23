@@ -42,6 +42,10 @@ const COMMON = `
   /** Floodlights after dark: gold along the Bund, colour on the towers across the river. */
   vec3 floodLight(vec3 P, vec3 N, float glass) {
     if (P.x > 880.) { float t = clamp(P.y / 632., 0., 1.); if (distance(P.xz, vec2(977., -321.)) < 90.) return mix(vec3(1.5, .35, .95), vec3(.55, .45, 1.6), .5 + .5 * sin(P.y * .035)) * 1.1; return P.y > 30. ? vec3(.35, .5, .8) * (.12 + .5 * t * t) : vec3(0.); }
+    // Nanjing Road's two old stores: peach light on Wing On, lilac above amber and blue on the Sincere building
+    if (P.x < -1024. && P.x > -1204. && P.z > 92. && P.z < 286. && P.y > .5) {
+      float line = 191. - (P.x + 1114.5) * .23; if (P.z > line - 6. && P.x > -1118. + (P.z - 196.) * .26 && P.x < -1043. + max(P.z - 193., -14.) * .285) return (1. - glass) * (P.y < 6. ? vec3(1., .62, .26) * .42 : vec3(1., .47, .22) * (.62 + .2 * cos((P.y - 6.) * .67)));
+      if (P.z < line - 6. && P.x < -1077. + min(P.z - 156., 4.) * .56) return (1. - glass) * (P.y < 5.4 ? vec3(.02, .07, .95) : mix(vec3(1., .52, .10) * (.35 + .6 * exp(-(P.y - 6.) * .2)), vec3(.66, .46, .78) * (.6 + .15 * cos(P.y * .52)), max(smoothstep(11., 16., P.y), 1. - smoothstep(150., 154., P.z)))); }
     float bund = smoothstep(20., 50., P.x) * (1. - smoothstep(150., 175., P.x)) * smoothstep(-420., -380., P.z) * (1. - smoothstep(500., 540., P.z)); if (bund <= 0. || abs(N.y) > .7 || P.y < 1.) return vec3(0.);
     return vec3(1., .60, .24) * bund * (1. - glass) * (.45 + .55 * exp(-mod(P.y, 14.) * .16)) * smoothstep(1., 7., P.y) * 1.7;
   }

@@ -45,7 +45,7 @@ export const shopUV = (n) => { const x = (n % 4) / 4, y = 1 - Math.floor(n / 4) 
 
 /** Street plates, lane names and projecting vertical signs share one atlas. */
 export function signAtlas() {
-  const W = 1024, H = 1536, [c, g] = canvas(W, H), uv = {};
+  const W = 1024, H = 2048, [c, g] = canvas(W, H), uv = {};
   let x = 0, y = 0, rowH = 0;
   const put = (id, w, h, draw) => {
     if (x + w > W) { x = 0; y += rowH + 4; rowH = 0; }
@@ -67,6 +67,10 @@ export function signAtlas() {
   put('boc', 520, 98, (w, h) => { g.fillStyle = '#b59c7e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a3262c'; g.lineWidth = 9; g.beginPath(); g.arc(50, h / 2, 36, 0, 7); g.stroke(); g.strokeRect(37, h / 2 - 11, 26, 22); g.fillStyle = '#22262a'; g.font = `800 76px ${FONT}`; [...'中国银行'].forEach((ch, k) => g.fillText(ch, 160 + k * 100, h / 2 + 4)); }); board('bocstone', 480, 80, '行银国中', '#b59c7e', '#8d7759', 58);
   wide('t1', '1号航站楼', 'TERMINAL 1', '#28323a', '#f4f6f6'); wide('t2', '2号航站楼', 'TERMINAL 2', '#28323a', '#f4f6f6');
   board('nanxiang', 460, 80, '南翔馒头店', '#2a1712', '#e2b95c', 62); board('baozhang', 335, 80, '保障海隅', '#2b1712', '#e2b95c', 60); board('chenghuang', 80, 122, '城隍庙', '#1d3f8f', '#ecc562', 36); board('walk', 460, 96, '南京路步行街', '#7c2b23', '#e3b758', 66);
+  // Nanjing Road: the two old department stores, and an invented watch maker's advertisement
+  board('fashion', 820, 130, '上海时装商店', '#2c1c12', '#ffc53a', 104); board('wingon', 700, 125, '永安百货', '#20160f', '#fff3dc', 104);
+  put('watchad', 660, 200, (w, h) => { g.fillStyle = '#15161a'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff3b2e'; g.font = `800 96px ${FONT}`; g.fillText('申时', 150, 78); g.font = `800 84px ${FONT}`; g.fillText('SHENSHI', 440, 80); g.font = `700 36px ${FONT}`; g.fillText('SHANGHAI WATCHES', w / 2, 160); });
+  put('watch', 320, 320, (w) => { const c = w / 2; g.fillStyle = '#dcebe4'; g.fillRect(0, 0, w, w); const q = g.createRadialGradient(c, c, 10, c, c, c); q.addColorStop(0, '#2fbf5b'); q.addColorStop(1, '#0a5b2a'); g.fillStyle = q; g.beginPath(); g.arc(c, c, c - 6, 0, 7); g.fill(); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.283; g.lineWidth = i % 5 ? 2.5 : 10; g.beginPath(); g.moveTo(c + Math.sin(a) * 140, c - Math.cos(a) * 140); g.lineTo(c + Math.sin(a) * (i % 5 ? 131 : 108), c - Math.cos(a) * (i % 5 ? 131 : 108)); g.stroke(); } for (const [a, l, t] of [[-1.05, 70, 13], [1.05, 105, 9]]) { g.lineWidth = t; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.sin(a) * l, c - Math.cos(a) * l); g.stroke(); } g.beginPath(); g.arc(c, c, 11, 0, 7); g.fill(); });
   put('bike', 100, 160, (w, h) => { g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.arc(24, 100, 18, 0, 7); g.moveTo(94, 100); g.arc(76, 100, 18, 0, 7); g.stroke(); g.beginPath(); g.moveTo(24, 100); g.lineTo(38, 62); g.lineTo(68, 62); g.lineTo(48, 100); g.lineTo(24, 100); g.moveTo(48, 100); g.lineTo(34, 54); g.moveTo(76, 100); g.lineTo(64, 48); g.lineTo(76, 46); g.stroke(); });
   return { map: toTexture(c, { repeat: false }), uv };
 }

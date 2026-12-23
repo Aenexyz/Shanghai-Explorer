@@ -143,7 +143,7 @@ export class City {
   /** Trees, lamps and share bikes are instanced across the whole city. */
   #props() {
     const { trees, lamps } = this.data, up = new THREE.Vector3(0, 1, 0), T = [[], [], []], Ls = [], Bk = [], c = this.collision; this.furniture = new Map();
-    for (let i = 0; i < trees.length; i += 2) { const x = trees[i] / 10, z = trees[i + 1] / 10; if (this.onRoad(x, z)) continue; const r = seeded(i * 13 + 7), s = 0.8 + r() * 0.35; T[(i / 2) % 3].push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, KERB, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.9 + r() * 0.25), s)) }); c.addCircle(x, z, 0.26); }
+    for (let i = 0; i < trees.length; i += 2) { const x = trees[i] / 10, z = trees[i + 1] / 10; if (this.onRoad(x, z) || (this.id === 'bund' && Math.hypot(x + 1064, z - 168) < 38)) continue; /* the open crossing by the old department stores */ const r = seeded(i * 13 + 7), s = 0.8 + r() * 0.35; T[(i / 2) % 3].push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, KERB, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.9 + r() * 0.25), s)) }); c.addCircle(x, z, 0.26); }
     const colors = ['#f5b921', '#2f8fd6', '#45b36b'].map((k) => new THREE.Color(k));
     for (let i = 0; i < lamps.length; i += 3) {
       const x = lamps[i] / 10, z = lamps[i + 1] / 10, a = lamps[i + 2] / 100, r = seeded(i + 3), roll = r(), ax = Math.cos(a), az = -Math.sin(a); if (this.onRoad(x, z)) continue; Ls.push({ matrix: new THREE.Matrix4().makeRotationY(a).setPosition(x, KERB, z) }); c.addCircle(x, z, 0.17);
