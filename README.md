@@ -22,6 +22,8 @@ A full day lasts 16 minutes: about 11 of daylight and 5 of night (`src/world/day
 
 The two old department stores at Nanjing Road and Zhejiang Middle Road (Wing On and the Sincere building) are modelled by hand in `src/world/nanjing3d.js`. The watch advertisement on the corner is invented.
 
+Chen Yi Square, the Palace Hotel and Bund 18 are in `src/world/chenyi.js`. The Pudong riverside and the boats are in `src/world/lujiazui.js`: footprints come from the map, while heights and colours are matched to a photograph.
+
 There is no server or database. Progress is saved in the player's own browser. Prices, fares and speeds are all in `src/game/economy.js`; everything people say is in `src/game/speech.js`.
 
 Every push to `main` runs the tests and publishes the game through `.github/workflows/pages.yml`.

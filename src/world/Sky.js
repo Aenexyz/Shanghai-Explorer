@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeometryBucket } from '../core/GeometryBucket.js';
 import { unpack, farBuilding } from './polyBuildings.js';
+import { boats, riverbank, riverside } from './lujiazui.js';
 import { surface } from './surface.js';
 import { lightAt } from './daylight.js';
 
@@ -68,16 +69,16 @@ export class Sky {
   follow(x, z, cam) {
     const step = ((this.radius ?? 60) * 2 / (this.sun.shadow.mapSize.x || 1024)) * 8;
     this.sun.target.position.set(Math.round(x / step) * step, 0, Math.round(z / step) * step);
-    this.sun.position.copy(this.sun.target.position).add(this.offset); this.dome.position.set(cam.x, 0, cam.z);
+    this.sun.position.copy(this.sun.target.position).add(this.offset); this.dome.position.set(cam.x, 0, cam.z); if (this.lujiazui.visible) this.sail(performance.now() / 1000);
   }
 
   setHaze(density) { this.scene.fog.density = density; }
 
   /** Lujiazui across the river: real footprints and heights, with its four icons modelled by hand. */
   #skyline({ lib, mats }, records) {
-    const B = new GeometryBucket(lib), g = new THREE.Group(), custom = /东方明珠|上海环球金融|上海中心大厦|金茂大厦/; for (const r of records) if (!custom.test(r[4])) farBuilding(B, unpack([r[0], r[1], r[2], r[3], []]));
+    const B = new GeometryBucket(lib), g = new THREE.Group(), custom = /东方明珠|上海环球金融|上海中心大厦|金茂大厦/; records.forEach((r, i) => { if (!custom.test(r[4]) && !riverside(B, r, i)) farBuilding(B, unpack([r[0], r[1], r[2], r[3], []])); }); riverbank(B); this.sail = boats(lib, mats, g); this.sail(0);
     // Oriental Pearl: three columns, leaning legs, and spheres of red and silver panels
-    B.setFrame(977, 0, -321); const pale = '#b9bcba', reds = ['#a23c55', '#8d2f49', '#b4536a', '#c3a5ab'], sphere = (r, y, n) => { const g0 = new THREE.IcosahedronGeometry(r, n); g0.computeVertexNormals(); const P = g0.attributes.position, parts = reds.map(() => []); for (let k = 0; k < P.count; k += 3) { const h = Math.abs(Math.sin(k * 12.9898) * 43758.5) % 1, band = Math.abs((P.getY(k) + P.getY(k + 1) + P.getY(k + 2)) / 3) < r * 0.13; parts[band ? 3 : h < 0.5 ? 0 : h < 0.8 ? 1 : 2].push(k); } parts.forEach((list, c) => { const q = new THREE.BufferGeometry(), a = [], m = []; for (const k of list) for (let e = 0; e < 3; e++) { a.push(P.getX(k + e), P.getY(k + e), P.getZ(k + e)); m.push(g0.attributes.normal.getX(k + e), g0.attributes.normal.getY(k + e), g0.attributes.normal.getZ(k + e)); } if (!a.length) return; q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(m, 3)); B.add(c === 3 ? 'metal' : 'paint', q, { y, color: reds[c] }); }); };
+    B.setFrame(977, 0, -321); const pale = '#b9bcba', reds = ['#a23c55', '#8d2f49', '#b4536a', '#b9b4b3'], sphere = (r, y, n) => { const g0 = new THREE.IcosahedronGeometry(r, n); g0.computeVertexNormals(); const P = g0.attributes.position, parts = reds.map(() => []); for (let k = 0; k < P.count; k += 3) { const h = Math.abs(Math.sin(k * 12.9898) * 43758.5) % 1, v = (P.getY(k) + P.getY(k + 1) + P.getY(k + 2)) / 3 / r, band = r === 25 ? Math.abs(v) > 0.4 || Math.abs(v) < 0.05 : r > 20 ? v < -0.5 || Math.abs(v + 0.12) < 0.05 : Math.abs(v) < 0.13; parts[band ? 3 : h < 0.5 ? 0 : h < 0.8 ? 1 : 2].push(k); } parts.forEach((list, c) => { const q = new THREE.BufferGeometry(), a = [], m = []; for (const k of list) for (let e = 0; e < 3; e++) { a.push(P.getX(k + e), P.getY(k + e), P.getZ(k + e)); m.push(g0.attributes.normal.getX(k + e), g0.attributes.normal.getY(k + e), g0.attributes.normal.getZ(k + e)); } if (!a.length) return; q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(m, 3)); B.add(c === 3 ? 'metal' : 'paint', q, { y, color: reds[c] }); }); };
     for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, c = Math.cos(a), s = Math.sin(a); B.cyl('solid', 4.5, 4.5, 252, c * 10, 0, s * 10, pale, { seg: 16 }); B.tube('solid', 3.5, [c * 60, 0, s * 60], [c * 9, 90, s * 9], pale, 14); B.ball('paint', 6, c * 60, 5, s * 60, reds[0]); } for (let y = 24; y < 245; y += 22) B.cyl('solid', 14.6, 14.6, 1.4, 0, y, 0, '#a5a9a8', { seg: 24 });
     B.cyl('solid', 62, 66, 9, 0, 0, 0, '#a7a59c', { seg: 40 }); B.cyl('glass', 58, 58, 7, 0, 9, 0, '#5f7f8a', { seg: 40 }); sphere(25, 93, 6); sphere(22.5, 272, 6); for (let i = 0; i < 5; i++) sphere(6, 142 + i * 21.5, 3); B.cyl('solid', 4.6, 6.5, 40, 0, 291, 0, pale, { seg: 16 }); for (const y of [296, 303, 310]) B.cyl('solid', 7.4, 7.4, 1.2, 0, y, 0, '#a5a9a8', { seg: 20 }); sphere(7, 337, 3); B.cyl('solid', 2.2, 3.2, 40, 0, 343, 0, pale, { seg: 10 }); B.cyl('solid', 1.1, 1.9, 45, 0, 383, 0, '#a7514f', { seg: 8 }); B.cyl('solid', 0.3, 0.9, 40, 0, 428, 0, pale, { seg: 6 });
     /** Skin a tower from a stack of outlines. */

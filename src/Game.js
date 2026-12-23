@@ -3,6 +3,7 @@ import { loadPhotoSurfaces } from './world/photoSurfaces.js';
 import { surface } from './world/surface.js';
 import { createMaterials } from './world/materials.js';
 import { setTextureScale } from './world/textures.js';
+import { DECK_PATHS } from './world/chenyi.js';
 import { City } from './world/City.js';
 import { Sky } from './world/Sky.js';
 import { clock, tick } from './world/daylight.js';
@@ -71,7 +72,7 @@ export class Game {
 
   /** Swap the loaded part of the city. Only one district is ever in memory as 3D. */
   enter(id) {
-    if (this.city?.id === id) return; this.city?.dispose(); this.landmarks?.dispose(); const d = DISTRICTS[id]; this.city = new City(this.scene, d, id, this.lib); this.nav = new Navigator(d.data.graph); this.sky.lujiazui.visible = id === 'bund'; this.route = null; this.lodTimer = 0; this.perChunk.last = null;
+    if (this.city?.id === id) return; this.city?.dispose(); this.landmarks?.dispose(); const d = DISTRICTS[id]; this.city = new City(this.scene, d, id, this.lib); this.nav = new Navigator(d.data.graph, id === 'bund' ? DECK_PATHS : null); this.sky.lujiazui.visible = id === 'bund'; this.route = null; this.lodTimer = 0; this.perChunk.last = null;
     if (!d.ready) { d.ready = true; if (id === 'airport') { const e = this.city.doors[0], s = Math.sin(e.ry), c = Math.cos(e.ry); Object.assign(d.spawn, { x: e.x + s * 10, z: e.z + c * 10, heading: e.ry + Math.PI }); Object.assign(d.bike, { x: e.x + s * 9 + c * 3, z: e.z + c * 9 - s * 3, heading: e.ry + Math.PI + 0.4 }); Object.assign(d.title, { x: e.x + s * 15 - c * 4, z: e.z + c * 15 + s * 4, y: 4.2, a: e.ry + Math.PI - 0.16 }); } for (const p of [...d.places, d.spawn, d.bike]) Object.assign(p, this.city.freeSpot(p.x, p.z, 0.55)); } this.landmarks = new Landmarks(this.scene, this.city); if (this.q) this.city.configure(this.q); this.titleAt = d.spawn;
     this.passengers?.enter(); this.bystanders?.enter(); if (this.player) { this.player.city = this.city; this.follow.collision = this.city.collision; } this.hud.setDistrict(id, d.data, d.places, this.city.doors);
   }

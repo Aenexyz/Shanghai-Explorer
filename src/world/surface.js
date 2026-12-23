@@ -118,7 +118,7 @@ const WORLD_MAP = `
         c *= mix(.85, .5, tint) * mix(vec3(1.), vec3(.78, .95, 1.), tint); emit = mix(far, c, inN);
       }
       if (sl == TERMINAL) emit = mix(emit, mix(vec3(.24, .33, .37), vec3(.62, .47, .28), night), .42);
-      emit *= glassy; base = mix(base, vec3(0.), glassy);
+      emit *= glassy; float river = step(620., vWP.x) * float(sl == CURTAIN); /* towers across the river keep their own colour */ base = mix(base, vec3(.5 + .16 * sin(vWP.y * .021 + r1)) * river, glassy); glassy *= 1. - .46 * river;
     }
   }
   if (glassy < .5 && wear > 0.) {

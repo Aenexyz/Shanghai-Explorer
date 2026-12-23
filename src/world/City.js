@@ -5,6 +5,7 @@ import { CollisionWorld } from '../core/collision.js';
 import { seeded, clamp, smoothstep } from '../core/math.js';
 import { pools, surface } from './surface.js';
 import { unpack, nearBuilding, farBuilding } from './polyBuildings.js';
+import { deckHeight } from './chenyi.js';
 import { addLandmarks } from './landmarks3d.js';
 import { addAirport } from './airport3d.js';
 import { addDecks, addMetroDoors } from './structures.js';
@@ -51,7 +52,8 @@ export class City {
   #east(x, z) { for (const s of this.segments.get(Math.floor(x / 64) + ',' + Math.floor(z / 64)) ?? []) if (s[4].startsWith('中山东') && x < Math.max(s[0], s[2]) + 14) return false; return true; }
 
   /** Kerb height from a small per-chunk picture of the carriageway, smoothed so wheels roll over kerbs. */
-  heightAt(x, z) {
+  heightAt(x, z) { return this.#kerb(x, z) + (this.id === 'bund' ? deckHeight(x, z) : 0); }
+  #kerb(x, z) {
     const S = this.size, i = Math.floor(x / S), j = Math.floor(z / S), key = i + ',' + j; let r = this.raster.get(key);
     if (!r) { const k = this.chunks.get(key); if (!k) return KERB; const N = 192, c = (this.rc ??= Object.assign(document.createElement('canvas'), { width: N, height: N })), g = (this.rg ??= c.getContext('2d', { willReadFrequently: true })); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.scale(N / S, N / S); g.translate(-i * S, -j * S); g.fillStyle = '#fff'; for (const p of k.d.r ?? []) { g.beginPath(); for (const q of p) { for (let a = 0; a < q.length; a += 2) g[a ? 'lineTo' : 'moveTo'](q[a] / 10, q[a + 1] / 10); g.closePath(); } g.fill('evenodd'); }
       const d = g.getImageData(0, 0, N, N).data; r = new Uint8Array(N * N); for (let a = 0; a < r.length; a++) r[a] = d[a * 4]; if (this.raster.size > 40) this.raster.delete(this.raster.keys().next().value); this.raster.set(key, r); }
@@ -129,13 +131,15 @@ export class City {
     for (const p of k?.d.r ?? []) { let odd = false; for (const q of p) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > Z !== q[j + 1] > Z && X < ((q[j] - q[i]) * (Z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) odd = !odd; if (odd) return true; }
     return false;
   }
+  /** Too close to a junction that people walk and ride through? */
+  #onPath(x, z) { const p = this.data.graph.p; for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] / 10 - x) < 1.8 && Math.abs(p[i + 1] / 10 - z) < 1.8) return true; return false; }
   /** A place beside a lamp where something `w` by `d` metres stands wholly on the pavement and clear of everything solid. */
   #beside(x, z, a, w, d) {
     const ax = Math.cos(a), az = -Math.sin(a), nx = Math.sin(a), nz = Math.cos(a), W = w / 2 + 0.2, D = d / 2 + 0.25;
     for (const along of [3.4, -3.4, 4.6, -4.6, 6, -6]) for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7]) {
       const px = x + ax * along + nx * off, pz = z + az * along + nz * off; let ok = true;
       for (let i = -2; i <= 2 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { const qx = px + (ax * W * i) / 2 + nx * D * j, qz = pz + (az * W * i) / 2 + nz * D * j; ok = this.collision.isFree(qx, qz, 0.25) && !this.onRoad(qx, qz); }
-      if (ok) return [px, pz];
+      if (ok && !this.#onPath(px, pz)) return [px, pz];
     }
     return null;
   }
@@ -143,7 +147,7 @@ export class City {
   /** Trees, lamps and share bikes are instanced across the whole city. */
   #props() {
     const { trees, lamps } = this.data, up = new THREE.Vector3(0, 1, 0), T = [[], [], []], Ls = [], Bk = [], c = this.collision; this.furniture = new Map();
-    for (let i = 0; i < trees.length; i += 2) { const x = trees[i] / 10, z = trees[i + 1] / 10; if (this.onRoad(x, z) || (this.id === 'bund' && Math.hypot(x + 1064, z - 168) < 38)) continue; /* the open crossing by the old department stores */ const r = seeded(i * 13 + 7), s = 0.8 + r() * 0.35; T[(i / 2) % 3].push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, KERB, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.9 + r() * 0.25), s)) }); c.addCircle(x, z, 0.26); }
+    for (let i = 0; i < trees.length; i += 2) { const x = trees[i] / 10, z = trees[i + 1] / 10; if (this.onRoad(x, z) || (this.id === 'bund' && (Math.hypot(x + 1064, z - 168) < 38 || (x > 28 && x < 75 && z > -238 && z < -176)))) continue; /* open views by the old department stores and at Chen Yi Square */ const r = seeded(i * 13 + 7), s = 0.8 + r() * 0.35; T[(i / 2) % 3].push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, KERB, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.9 + r() * 0.25), s)) }); c.addCircle(x, z, 0.26); }
     const colors = ['#f5b921', '#2f8fd6', '#45b36b'].map((k) => new THREE.Color(k));
     for (let i = 0; i < lamps.length; i += 3) {
       const x = lamps[i] / 10, z = lamps[i + 1] / 10, a = lamps[i + 2] / 100, r = seeded(i + 3), roll = r(), ax = Math.cos(a), az = -Math.sin(a); if (this.onRoad(x, z)) continue; Ls.push({ matrix: new THREE.Matrix4().makeRotationY(a).setPosition(x, KERB, z) }); c.addCircle(x, z, 0.17);

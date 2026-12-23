@@ -3,6 +3,7 @@ import { GeometryBucket } from '../core/GeometryBucket.js';
 import { addBund, useCollision } from './bund3d.js';
 import { bankOfChina, greatWorld, museum, parkHotel, theatre, tram, waibaidu, walkStone } from './icons3d.js';
 import { burner, gardens, nanxiang, teahouse, templeGate } from './oldcity3d.js';
+import { bund18, palaceHotel, promenade, streetSigns } from './chenyi.js';
 import { bollards, saucerTower, sincere, wingOn } from './nanjing3d.js';
 import { spray } from './props.js';
 import { curvedRoof } from './polyBuildings.js';
@@ -17,8 +18,9 @@ export function addLandmarks(root, lib, city) {
   const eastSide = (b, inset) => { const p = b.pts.filter((q) => q.x > Math.max(...b.pts.map((r) => r.x)) - 8), z = p.reduce((s, q) => s + q.y, 0) / p.length; return [Math.max(...b.pts.map((q) => q.x)) - inset, z]; };
 
   addBund(root, lib, all, city); let b;
-useCollision(city.collision); const own = (n, fn) => { const q = find(n); if (!q) return; q.modelled = true; const O = new GeometryBucket(lib.lib), g = new THREE.Group(); fn(O, q); O.build(lib.mats, g); root.add(g); city.sets.push([g, q.cx, q.cz, q.h > 40 || n === '国际饭店' || n === '时装公司' || n === '永安百货' ? 1400 : 700]); };
+useCollision(city.collision); const own = (n, fn) => { const q = find(n); if (!q) return; q.modelled = true; const O = new GeometryBucket(lib.lib), g = new THREE.Group(); fn(O, q); O.build(lib.mats, g); root.add(g); city.sets.push([g, q.cx, q.cz, q.h > 40 || n === '国际饭店' || n === '和平饭店南楼' || n === '时装公司' || n === '永安百货' ? 1400 : 700]); };
   own('中国银行大楼', (O, q) => bankOfChina(O, q, lib.signUV)); own('时装公司', (O, q) => sincere(O, q, lib.signUV)); own('永安百货', (O, q) => { wingOn(O, q, lib.signUV); bollards(O, city.collision); }); { const q = all.filter((r) => r.name === '上海新世界丽笙大酒店').sort((r, s) => r.cz - s.cz)[0]; if (q) { q.modelled = true; const O = new GeometryBucket(lib.lib), g = new THREE.Group(); saucerTower(O, q); O.build(lib.mats, g); root.add(g); city.sets.push([g, q.cx, q.cz, 1600]); } }
+  own('和平饭店南楼', (O, q) => palaceHotel(O, q, lib.signUV)); own('外滩18号', bund18); { const O = new GeometryBucket(lib.lib), g = new THREE.Group(); promenade(O, city); streetSigns(O, lib.signUV); O.build(lib.mats, g); root.add(g); city.sets.push([g, 60, -200, 700]); }
   own('上海博物馆', museum); own('上海大剧院', theatre); own('国际饭店', parkHotel); own('大世界', (O, q) => greatWorld(O, q, [-1009, 944], 0)); walkStone(B, -432.5, -88.5, 0.36, lib.signUV, city.collision); tram(B, -378.5, -80, 1.93, city.collision); waibaidu(B, [62, -648], [90.5, -751.6], city.collision);
   b = find('外滩中心'); if (b) for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; B.setFrame(b.cx + Math.sin(a) * 13, b.h, b.cz + Math.cos(a) * 13, a); B.add('metal', new THREE.BoxGeometry(5, 15, 0.7), { y: 7, rx: 0.3, color: '#e9edf0' }); }
   b = find('上海世茂广场'); if (b) { B.setFrame(b.cx, b.h, b.cz, b.obb.rot); for (const s of [-1, 1]) { B.cyl('metal', 0.5, 1.8, 48, s * 9, 0, 0, '#dfe5e8'); } B.box('glass', 26, 14, 20, 0, 0, 0, '#a9c4cf'); }

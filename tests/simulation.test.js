@@ -89,3 +89,8 @@ test('nobody speaks with the northern -r ending', () => {
 import { clock, DAY, lightAt, NIGHT, tick } from '../src/world/daylight.js';
 test('a full day takes the planned time and comes back round', () => { let h = 12, t = 0, wrapped = false; while (!(wrapped && h >= 12) && t < 3000) { const n = tick(h, 0.1); assert.ok(n >= 0 && n < 24); if (n < h) wrapped = true; h = n; t += 0.1; } assert.ok(Math.abs(t - (DAY + NIGHT)) < 2, String(t)); assert.equal(clock(14.5), '14:30'); assert.equal(clock(23.99), '23:50'); });
 test('light changes smoothly, bright at noon and lamps on at night', () => { const noon = lightAt(12), midnight = lightAt(0); assert.ok(noon.sunlight > 0.99 && noon.night === 0); assert.ok(midnight.sunlight === 0 && midnight.night === 1 && midnight.moonlight > 0.9); let last = lightAt(0); for (let h = 0.02; h <= 24; h += 0.02) { const l = lightAt(h); for (const k of ['day', 'glow', 'sunlight', 'moonlight', 'night', 'dark']) assert.ok(l[k] >= 0 && l[k] <= 1 && Math.abs(l[k] - last[k]) < 0.13, `${k} at ${h}`); assert.ok(!(l.sunlight > 0 && l.moonlight > 0)); last = l; } });
+
+test('hand-placed paths join the street network', () => {
+  const nav = new Navigator({ p: [0, 0, 100, 0], e: [0, 1] }, { points: [[10, 10]], links: [[0, [10, 0]]] });
+  assert.deepEqual(nav.route(0, 0, 10, 10).points.at(-2), [10, 10]);
+});

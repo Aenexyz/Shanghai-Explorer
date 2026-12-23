@@ -1,6 +1,8 @@
 /** Shortest walking routes over the real street network (A* on a few thousand junctions). */
 export class Navigator {
-  constructor({ p, e }) {
+  /** `extra` adds hand-placed paths: { points: [[x, z]...], links: [[a, b]...] }, where a link's end is a point number or an existing junction given as [x, z]. */
+  constructor({ p, e }, extra) {
+    if (extra) { const first = p.length / 2, near = ([x, z]) => { let b = 0, bd = Infinity; for (let i = 0; i < first; i++) { const d = Math.hypot(p[i * 2] / 10 - x, p[i * 2 + 1] / 10 - z); if (d < bd) { bd = d; b = i; } } return b; }, id = (v) => (Array.isArray(v) ? near(v) : first + v); e = [...e, ...extra.links.flatMap(([a, b]) => [id(a), id(b)])]; p = [...p, ...extra.points.flat().map((v) => v * 10)]; }
     const n = p.length / 2; this.x = Float32Array.from({ length: n }, (_, i) => p[i * 2] / 10); this.z = Float32Array.from({ length: n }, (_, i) => p[i * 2 + 1] / 10);
     this.links = Array.from({ length: n }, () => []); for (let i = 0; i < e.length; i += 2) { const [a, b] = [e[i], e[i + 1]], d = Math.hypot(this.x[a] - this.x[b], this.z[a] - this.z[b]); this.links[a].push([b, d]); this.links[b].push([a, d]); }
   }
