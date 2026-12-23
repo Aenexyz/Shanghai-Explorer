@@ -112,3 +112,5 @@ body:not(.playing) #bubble, body:not(.playing) #paid { display: none; }
 }
 #cond { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; } #cond[hidden] { display: none; } #cond svg { width: 20px; height: 20px; } #cond b { font-weight: 800; min-width: 2.6em; } #cond.hit { animation: hit .5s; } @keyframes hit { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } } @media (prefers-reduced-motion: reduce) { #cond.hit { animation: none; } }
 #garage .head > div { flex: 1; min-width: 0; } #garageCoins, #garage .head .round { flex: none; }
+#found img { order: -1; display: block; width: 100%; height: 168px; object-fit: cover; border-radius: 5px; margin-bottom: 10px; } #found img[hidden] { display: none; }
+@media (max-height: 480px) and (orientation: landscape) { #found:has(img:not([hidden])) { grid-template-columns: 190px minmax(0, 1fr); column-gap: 18px; justify-items: start; text-align: left; align-content: center; max-width: 62vw; padding: 14px 20px 14px 14px; } #found img { grid-row: 1 / span 3; height: 124px; margin: 0; } #found:has(img:not([hidden])) b { font-size: 26px; } }

@@ -3,6 +3,8 @@
  * `r` is how close you must be. Pictures and credits are in photoInfo.js.
  */
 export const PLACES = [
+  { district: 'airport', id: 'pvg', zh: '浦东国际机场', en: 'Pudong Airport', note: "Shanghai's main international airport, opened in 1999 beside the East China Sea.", x: 62, z: 217, r: 9 },
+  { district: 'airport', id: 'maglev', zh: '磁浮列车', en: 'Maglev Station', note: 'The magnetic train to Longyang Road, in service since 2002.', x: -54, z: 9, r: 26 },
   { district: 'airport', id: 't2', zh: '2号航站楼', en: 'Terminal 2', note: 'Opened in 2008, with a roof shaped like beating wings.', x: 162, z: -326, r: 40 },
   { district: 'airport', id: 't1', zh: '1号航站楼', en: 'Terminal 1', note: 'The first terminal, opened in 1999, under four curved roofs.', x: -290, z: -140, r: 40 },
   { district: 'airport', id: 'tower', zh: '景观水池', en: 'Airport Lakes', note: 'The long pools in front of the terminals, crossed by the airport roads.', x: -130, z: -330, r: 45 },

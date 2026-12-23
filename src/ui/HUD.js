@@ -111,6 +111,6 @@ export class HUD {
     const rot = this.map.drawMini(player, yaw, game), r = 44; $('mini').lastElementChild.style.transform = `translate(${Math.sin(rot) * r * ($('mini').clientWidth / 100)}px,${-Math.cos(rot) * r * ($('mini').clientWidth / 100)}px)`;
   }
   hint(msg, ms = 2600) { const el = $('hint'); el.textContent = msg; el.hidden = !msg; clearTimeout(this.ht); if (msg) this.ht = setTimeout(() => (el.hidden = true), ms); }
-  discovered(p) { const [a, b, c] = $('found').children; a.textContent = p.zh; b.textContent = p.en; c.textContent = p.note; $('found').classList.add('on'); clearTimeout(this.ft); this.ft = setTimeout(() => $('found').classList.remove('on'), 4200); }
+  discovered(p, src) { const [a, b, c, pic] = $('found').children; pic.hidden = !src; if (src) pic.src = src; a.textContent = p.zh; b.textContent = p.en; c.textContent = p.note; $('found').classList.add('on'); clearTimeout(this.ft); this.ft = setTimeout(() => $('found').classList.remove('on'), 5200); }
   fps(v) { $('fps').textContent = v; }
 }

@@ -70,3 +70,8 @@ test('repairs cost what they should, and part repairs work with few coins', () =
   const p = openWallet({ coins: 7, owned: ['moto'], condition: 0 }); assert.ok(repair(p)); assert.equal(p.coins, 0); assert.ok(Math.abs(p.condition - 20) < 1e-9); assert.equal(repair(p), false);
   assert.equal(openWallet({ owned: ['moto'] }).condition, 100); assert.equal(openWallet({ condition: -4 }).condition, 0); assert.equal(openWallet(packWallet(p)).condition, p.condition);
 });
+
+import { existsSync } from 'node:fs';
+import { PLACES as EVERY } from '../src/world/places.js';
+import { PHOTO_INFO } from '../src/world/photoInfo.js';
+test('every landmark has a picture with a credit', () => { for (const p of EVERY) { assert.ok(existsSync(new URL(`../src/photos/${p.id}.jpg`, import.meta.url)), `${p.en} has no picture`); const i = PHOTO_INFO[p.id]; assert.ok(i?.credit && i.licence && i.page.startsWith('https://'), p.en); } });

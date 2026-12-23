@@ -45,7 +45,7 @@ npm run build    # static site in dist/, ready for GitHub Pages
 | Look | Mouse (click the view to capture it, Esc to release) | Drag the view |
 | Get on or off the bicycle | B | Ride / Get off |
 | Brake | S or Space | Brake |
-| Open a landmark picture when close | E, or click it | Tap it, or View picture |
+| Open a landmark picture when near | E, or click it | Tap it, or View picture |
 | Take the metro at an entrance | E | Take the metro |
 | Pick up a passenger | E | Orange button |
 | Garage | G | ¥ button |
@@ -87,7 +87,7 @@ Download the Shanghai `.osm.pbf` from https://download.geofabrik.de/asia/china.h
 
 ## Landmark pictures
 
-Each place has a photo in `src/photos/<id>.jpg` of the real Shanghai landmark behind it. `src/world/photoInfo.js` holds its name, photographer and licence, which appear under the enlarged picture. The photos come from Wikimedia Commons under CC0, CC BY and CC BY-SA licences, so keep the credits if you reuse them. To swap a photo, replace the file and update its entry.
+Each place has a photo in `src/photos/<id>.jpg` of the real Shanghai landmark behind it. `src/world/photoInfo.js` holds its name, photographer and licence, which appear under the enlarged picture. Pictures open 28 to 52 m away, depending on the size of the place (`src/world/Landmarks.js`). The photos come from Wikimedia Commons under CC0, CC BY and CC BY-SA licences, so keep the credits if you reuse them. To swap a photo, replace the file and update its entry.
 
 ## What is real and what is not
 

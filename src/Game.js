@@ -178,7 +178,7 @@ export class Game {
   #discover() {
     const { x, z } = this.player;
     for (const p of this.city.district.places) { if (Math.hypot(p.x - x, p.z - z) > p.r) continue;
-      if (!this.found.has(p.id)) { this.found.add(p.id); this.hud.discovered(p); this.sound.discover(); this.persist(); if (this.target === p || !this.manualTarget) this.pickTarget(); }
+      if (!this.found.has(p.id)) { this.found.add(p.id); this.hud.discovered(p, this.landmarks.source(p)); this.sound.discover(); this.persist(); if (this.target === p || !this.manualTarget) this.pickTarget(); }
       else if (this.target === p) { this.hud.hint(`You are at ${p.en}`); this.pickTarget(); } }
     this.city.data.hotels.forEach((h, i) => { if (Math.abs(h[0] / 10 - x) > 9 || Math.abs(h[1] / 10 - z) > 9) return; const name = h[3] || h[2], mine = this.target?.hotel === i && this.target.district === this.city.id; if (!this.isHotelFound(i)) { this.hotelsFound.add(hotelId(this.city.id, i)); this.hud.hint(`Hotel found: ${name}`, 3400); this.sound.discover(); this.persist(); if (mine) this.pickTarget(); } else if (mine) { this.hud.hint(`You are at ${name}`); this.pickTarget(); } });
   }
