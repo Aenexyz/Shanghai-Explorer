@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Shanghai Explorer</title>
+  <meta name="claude:search" content="Shanghai Explorer is a 3D third-person exploration game. You arrive at Pudong Airport, take metro Line 2 into town, and walk, run or ride a bicycle through central Shanghai, built from real OpenStreetMap streets and building footprints: Nanjing Road, the Bund, Waibaidu Bridge and Yu Garden, with the Lujiazui skyline across the river. It has route guidance, a zoomable map, landmarks and hotels to discover, photos that open full size, and keyboard, mouse and touch controls. Locals speaking Mandarin in pinyin hail you for rides on the passenger seat of your bicycle; they pay coins, which buy upgrades and a motorbike that unlocks farther trips. No combat." />
+  <meta name="theme-color" content="#0b4ea2" />
+</head>
+<body>
+  <canvas id="view" aria-label="3D view of the city"></canvas>
+
+  <div id="hud" hidden>
+    <header class="plate" id="brand"><b lang="zh">上海</b><span>Shanghai Explorer</span></header>
+
+    <button id="nav" class="chip" aria-label="Choose a destination">
+      <svg id="navArrow" viewBox="0 0 24 24"><path d="M12 2 20 21 12 16.5 4 21z" /></svg>
+      <span><b id="navName">Nanjing Road</b><i id="navDist">0 m</i></span>
+    </button>
+
+    <div id="corner">
+      <button id="mini" aria-label="Open the map"><canvas id="miniCanvas"></canvas><em>N</em></button>
+      <button id="pauseBtn" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg></button>
+    </div>
+    <div id="where" class="plate"><b lang="zh"></b><span></span></div>
+
+    <div id="dash">
+      <div id="speed"><b>0</b><span>km/h</span></div>
+      <div id="mode"><svg viewBox="0 0 24 24"><use href="#i-walk" /></svg><span>Walking</span></div>
+    </div>
+
+    <div id="stick"><div id="knob"></div></div>
+    <div id="pads">
+      <button id="bell" class="pad small bikeOnly" aria-label="Ring the bell"><svg viewBox="0 0 24 24"><use href="#i-bell" /></svg></button>
+      <button id="run" class="pad small walkOnly" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-run" /></svg>Run</button>
+      <button id="bikeBtn" class="pad"><svg viewBox="0 0 24 24"><use href="#i-bike" /></svg><span>Ride</span></button>
+      <button id="brake" class="pad red bikeOnly">Brake</button>
+      <button id="pedal" class="pad big green bikeOnly">Pedal</button>
+    </div>
+    <button id="coins" aria-label="Garage and upgrades"><b>¥0</b><svg viewBox="0 0 24 24"><use href="#i-wrench" /></svg><span>Garage</span></button>
+    <div id="fare" hidden><div class="who"><b lang="zh-Latn"></b><span lang="zh-Latn"></span></div><div class="mood" role="img"><i id="moodBar"></i></div><button id="fareDrop" aria-label="Cancel the trip"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></div>
+    <button id="jobBtn" hidden><svg viewBox="0 0 24 24"><use href="#i-seat" /></svg><span><b></b><small></small></span><kbd>E</kbd></button>
+    <button id="photoBtn" hidden><svg viewBox="0 0 24 24"><use href="#i-photo" /></svg><span>View picture</span><kbd>E</kbd></button>
+    <button id="metroBtn" hidden><svg viewBox="0 0 24 24"><use href="#i-metro" /></svg><span>Take the metro</span><kbd>E</kbd></button>
+    <p id="hint" hidden></p>
+    <div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> run <kbd>B</kbd> bicycle <kbd>M</kbd> map <span>Click the view to look with the mouse</span></div>
+  </div>
+
+  <div id="bubble" hidden><em lang="zh-Latn"></em><strong lang="zh-Latn"></strong><span></span></div>
+  <div id="paid" role="status" aria-live="polite"><b></b><strong role="img"></strong><span></span></div>
+  <div id="found" role="status" aria-live="polite"><b lang="zh"></b><strong></strong><span></span></div>
+
+  <section id="title" class="screen">
+    <div>
+      <div class="plate huge"><b lang="zh">上海漫游</b><span>Shanghai Explorer</span></div>
+      <p>Give locals a lift on the back of your bike, earn coins, and work your way up to a fast motorbike in a city built from real streets.</p>
+      <button id="start" class="go" disabled>Building the city…</button>
+      <small>Streets, footprints and hotels from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Most building fronts and all shop signs are invented.</small>
+    </div>
+  </section>
+
+  <section id="pause" class="screen modal" hidden role="dialog" aria-label="Paused">
+    <div class="sheet">
+      <h2>Paused</h2>
+      <div class="row"><button id="resume" class="go">Resume</button><button id="reset" class="alt">Return to start</button><button id="toAirport" class="alt">Start again at the airport</button></div>
+      <h3>Graphics</h3>
+      <div class="seg" id="quality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+      <label class="line"><span>Adjust resolution to keep it smooth</span><input type="checkbox" id="adaptive" /></label>
+      <label class="line"><span>Show frame rate</span><input type="checkbox" id="showFps" /></label>
+      <h3>Camera and sound</h3>
+      <label class="line"><span>Camera speed</span><input type="range" id="sens" min="0.4" max="2" step="0.1" /></label>
+      <label class="line"><span>Invert up and down</span><input type="checkbox" id="invert" /></label>
+      <label class="line"><span>Sound</span><input type="checkbox" id="sound" /></label>
+      <label class="line"><span>Mandarin voices</span><input type="checkbox" id="voices" /></label>
+      <label class="line"><span>Show English under the pinyin</span><input type="checkbox" id="english" /></label>
+      <h3>Controls</h3>
+      <dl id="help"></dl>
+    </div>
+  </section>
+
+  <section id="map" class="screen modal" hidden role="dialog" aria-label="Map">
+    <div class="sheet wide">
+      <div class="row head"><h2>Map</h2><span id="tally"></span><button id="mapClose" class="round" aria-label="Close the map"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></div>
+      <div class="cols"><div class="mapbox"><canvas id="bigMap"></canvas><div class="zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">&minus;</button></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div><ul id="places"></ul></div>
+    </div>
+  </section>
+
+  <section id="photo" class="screen modal" hidden role="dialog" aria-label="Landmark picture">
+    <figure><img id="photoImg" alt="" /><figcaption><div><b lang="zh"></b><strong></strong></div><p></p><small></small></figcaption>
+      <button id="photoClose" class="round" aria-label="Close the picture"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></figure>
+  </section>
+
+  <section id="garage" class="screen modal" hidden role="dialog" aria-label="Garage">
+    <div class="sheet"><div class="row head"><div><h2>Garage</h2><span id="garageStats"></span></div><b id="garageCoins"></b><button id="garageClose" class="round" aria-label="Close the garage"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></div>
+      <div id="fleet"></div><h3>Upgrades</h3><ul id="shop"></ul></div>
+  </section>
+  <section id="station" class="screen modal" hidden role="dialog" aria-label="Metro station">
+    <div class="sheet"><div class="row head"><div><h2 id="stationName"></h2><span id="stationZh" lang="zh"></span></div><button id="stationClose" class="round" aria-label="Leave the station"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button></div><h3>Where to?</h3><ul id="trips"></ul></div>
+  </section>
+  <div id="ride" hidden>
+    <div class="board"><div class="ends"><span id="rideFrom"></span><span id="rideTo"></span></div><div class="track"><i id="rideBar"></i><div id="rideStops"></div></div><p><span id="rideSay"></span> <b id="rideNext"></b> <span id="rideZh" lang="zh"></span></p></div>
+    <button id="rideSkip">Skip ride</button>
+  </div>
+  <div id="fade"></div>
+
+  <output id="fps" hidden></output>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+    <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="3.8" r="2.1" /><path d="M12.4 7.5 9.8 13l3.4 3 1 5.5M9.8 13l-1 4-3 4M12.4 7.5 8.6 9.3 7.6 13M12.4 7.5l2.4 3.6 3.2 1.2" /></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15" cy="3.8" r="2.1" /><path d="M13.6 7.2 10 12.6l4 2.9-1.2 6M10 12.6l-2 3.7-5 .5M13.6 7.2 8.8 6.6 6 10M13.6 7.2l2.3 3.7 3.9-.6" /></symbol>
+    <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.6" cy="16" r="4" /><circle cx="18.4" cy="16" r="4" /><path d="M5.6 16 9 9h6.8l-4.3 7zM9 9l2.5 7M18.4 16 15.2 6.4h2.6M7.6 6.8h3" /></symbol>
+    <symbol id="i-moto" viewBox="0 0 24 24"><circle cx="5.4" cy="16.6" r="3.6" /><circle cx="18.6" cy="16.6" r="3.6" /><path d="M9 16.6h4.6l3-5.4-1.4-4.4h3M5.4 16.6l3.4-5h4.4l2.6-1.4M4 10h5.4" /></symbol>
+    <symbol id="i-seat" viewBox="0 0 24 24"><circle cx="9" cy="5" r="2.2" /><path d="M9 9.4v5h5.4l1.8 5.4M9 11.6h4M5 9v8.4h7M4 21h14" /></symbol>
+    <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="1.8" /><path d="M12 3v7.2M12 13.8V21M3 12h7.2M13.8 12H21M5.6 5.6l5 5M13.4 13.4l5 5M18.4 5.6l-5 5M10.6 13.4l-5 5" /></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.6h2" /></symbol>
+    <symbol id="i-engine" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 15l4.6-5.6M6.4 14.6l1.4-.4M8.4 9l1 1M12 7.2v1.4" /><circle cx="12" cy="15.4" r="1.3" /></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M20.6 6.6a5 5 0 0 1-6.7 6L7 19.5a2.1 2.1 0 0 1-3-3L10.9 9.6a5 5 0 0 1 6-6.7L14 5.8l.6 3 3 .6z" /></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M4.5 15.5a7.5 7.5 0 0 1 15 0zM3 18.5h18M12 8V5.4M9.8 5.2h4.4" /></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6" /><circle cx="16" cy="9" r="1.4" /></symbol>
+    <symbol id="i-metro" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 10h14M8 21l2-4M16 21l-2-4" /><circle cx="8.5" cy="13.6" r=".6" /><circle cx="15.5" cy="13.6" r=".6" /></symbol>
+  </defs></svg>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

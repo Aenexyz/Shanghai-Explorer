@@ -1,0 +1,75 @@
+import * as THREE from 'three';
+import { GeometryBucket } from '../core/GeometryBucket.js';
+import { unpack, farBuilding } from './polyBuildings.js';
+
+const HAZE = '#d3e4ea';
+
+/** Sky, sun, reflections and the far skyline. */
+export class Sky {
+  constructor(scene, renderer, lib, skyline) {
+    this.scene = scene;
+    scene.fog = new THREE.FogExp2(HAZE, 0.00105);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(5200, 24, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { sun: { value: new THREE.Vector3(-0.62, 0.86, 0.36).normalize() } },
+      vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: `varying vec3 d; uniform vec3 sun;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+        float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        float fbm(vec2 p){ return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.14+n(p*9.)*.07; }
+        void main(){ vec3 v = normalize(d); float y = max(v.y, 0.);
+          vec3 c = mix(vec3(.66,.79,.84), vec3(.13,.39,.70), pow(smoothstep(0.,.75,y), .7));
+          vec2 p = v.xz/(y+.16)*1.25; float k = smoothstep(.47,.78,fbm(p))*smoothstep(.03,.25,y);
+          c = mix(c, mix(vec3(.98,.95,.91), vec3(.80,.86,.91), fbm(p+.35)), k*.88);
+          float s = max(dot(v, sun), 0.); c += vec3(1.,.82,.55)*(pow(s,900.)*3. + pow(s,14.)*.16);
+          gl_FragColor = vec4(pow(max(c, 0.), vec3(2.2)), 1.);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    dome.renderOrder = -1; scene.add(dome); this.dome = dome;
+
+    this.sun = new THREE.DirectionalLight('#ffe4c0', 4.4);
+    this.offset = new THREE.Vector3(-0.62, 0.86, 0.36).normalize().multiplyScalar(140);
+    this.sun.shadow.camera.near = 10; this.sun.shadow.camera.far = 330; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
+    scene.add(this.sun, this.sun.target, new THREE.HemisphereLight('#dbe4ec', '#a3988a', 2.45));
+
+    const pmrem = new THREE.PMREMGenerator(renderer), env = new THREE.Scene(), copy = dome.clone(); copy.scale.setScalar(0.015); env.add(copy);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(70, 24), new THREE.MeshBasicMaterial({ color: '#8d8a84' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -4; env.add(floor);
+    for (let i = 0; i < 46; i++) { const t = (i / 46) * 6.283, k = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, d = 24 + k * 18, h = 5 + ((k * 7.3) % 1) * 15, b = new THREE.Mesh(new THREE.BoxGeometry(3 + k * 3, h, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.09 + k * 0.03, 0.12, 0.26 + ((k * 3.7) % 1) * 0.3) })); b.position.set(Math.cos(t) * d, h / 2 - 4, Math.sin(t) * d); b.lookAt(0, h / 2 - 4, 0); env.add(b); } // rooftops for windows to reflect
+    scene.environment = pmrem.fromScene(env, 0.004, 0.1, 200).texture; scene.environmentIntensity = 0.9; lib.mats.water.envMap = scene.environment; lib.mats.water.envMapIntensity = 0.32; pmrem.dispose();
+    this.#skyline(lib, skyline);
+  }
+
+  setShadows(size, radius) {
+    const s = this.sun.shadow; this.sun.castShadow = size > 0; this.radius = radius; if (!size) return;
+    if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
+    Object.assign(s.camera, { left: -radius, right: radius, top: radius, bottom: -radius }); s.camera.updateProjectionMatrix();
+  }
+
+  /** Shadow frustum follows the player in whole-texel steps to stop edges crawling. */
+  follow(x, z, cam) {
+    const step = ((this.radius ?? 60) * 2 / (this.sun.shadow.mapSize.x || 1024)) * 8;
+    this.sun.target.position.set(Math.round(x / step) * step, 0, Math.round(z / step) * step);
+    this.sun.position.copy(this.sun.target.position).add(this.offset); this.dome.position.set(cam.x, 0, cam.z);
+  }
+
+  setHaze(density) { this.scene.fog.density = density; }
+
+  /** Lujiazui across the river: real footprints and heights, with its four icons modelled by hand. */
+  #skyline({ lib, mats }, records) {
+    const B = new GeometryBucket(lib), g = new THREE.Group(), custom = /东方明珠|上海环球金融|上海中心大厦|金茂大厦/; for (const r of records) if (!custom.test(r[4])) farBuilding(B, unpack([r[0], r[1], r[2], r[3], []]));
+    // Oriental Pearl: three columns, leaning legs, and spheres of red and silver panels
+    B.setFrame(977, 0, -321); const pale = '#b9bcba', reds = ['#a23c55', '#8d2f49', '#b4536a', '#c3a5ab'], sphere = (r, y, n) => { const g0 = new THREE.IcosahedronGeometry(r, n); g0.computeVertexNormals(); const P = g0.attributes.position, parts = reds.map(() => []); for (let k = 0; k < P.count; k += 3) { const h = Math.abs(Math.sin(k * 12.9898) * 43758.5) % 1, band = Math.abs((P.getY(k) + P.getY(k + 1) + P.getY(k + 2)) / 3) < r * 0.13; parts[band ? 3 : h < 0.5 ? 0 : h < 0.8 ? 1 : 2].push(k); } parts.forEach((list, c) => { const q = new THREE.BufferGeometry(), a = [], m = []; for (const k of list) for (let e = 0; e < 3; e++) { a.push(P.getX(k + e), P.getY(k + e), P.getZ(k + e)); m.push(g0.attributes.normal.getX(k + e), g0.attributes.normal.getY(k + e), g0.attributes.normal.getZ(k + e)); } if (!a.length) return; q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(m, 3)); B.add(c === 3 ? 'metal' : 'paint', q, { y, color: reds[c] }); }); };
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, c = Math.cos(a), s = Math.sin(a); B.cyl('solid', 4.5, 4.5, 252, c * 10, 0, s * 10, pale, { seg: 16 }); B.tube('solid', 3.5, [c * 60, 0, s * 60], [c * 9, 90, s * 9], pale, 14); B.ball('paint', 6, c * 60, 5, s * 60, reds[0]); } for (let y = 24; y < 245; y += 22) B.cyl('solid', 14.6, 14.6, 1.4, 0, y, 0, '#a5a9a8', { seg: 24 });
+    B.cyl('solid', 62, 66, 9, 0, 0, 0, '#a7a59c', { seg: 40 }); B.cyl('glass', 58, 58, 7, 0, 9, 0, '#5f7f8a', { seg: 40 }); sphere(25, 93, 6); sphere(22.5, 272, 6); for (let i = 0; i < 5; i++) sphere(6, 142 + i * 21.5, 3); B.cyl('solid', 4.6, 6.5, 40, 0, 291, 0, pale, { seg: 16 }); for (const y of [296, 303, 310]) B.cyl('solid', 7.4, 7.4, 1.2, 0, y, 0, '#a5a9a8', { seg: 20 }); sphere(7, 337, 3); B.cyl('solid', 2.2, 3.2, 40, 0, 343, 0, pale, { seg: 10 }); B.cyl('solid', 1.1, 1.9, 45, 0, 383, 0, '#a7514f', { seg: 8 }); B.cyl('solid', 0.3, 0.9, 40, 0, 428, 0, pale, { seg: 6 });
+    /** Skin a tower from a stack of outlines. */
+    const skin = (name, n, levels, H, ring, color, per = 6) => { for (let j = 0; j < levels; j++) { const t0 = j / levels, t1 = (j + 1) / levels, a = ring(t0), b = ring(t1); if (!a || !b) continue; let u = 0; for (let i = 0; i < n; i++) { const p = a[i], q = a[(i + 1) % n], r = b[(i + 1) % n], s = b[i], L = Math.hypot(q[0] - p[0], q[1] - p[1]) / 14.4; const w = ([x, z], y) => [x + B.e[12], y, z + B.e[14]]; B.face(name, w(q, t0 * H), w(p, t0 * H), w(s, t1 * H), w(r, t1 * H), color, [u + L, (t0 * H) / 14.4, u, (t0 * H) / 14.4, u, (t1 * H) / 14.4, u + L, (t1 * H) / 14.4]); u += L; } } };
+    // Shanghai Tower: a rounded triangle that twists and narrows, with a groove running up it
+    B.setFrame(1549, 0, 385); skin('f_glass', 36, 44, 632, (t) => Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * 6.28319, r = 46 * (1 - 0.52 * t) * (1 + 0.1 * Math.cos(3 * a)) * (1 - 0.16 * Math.exp(-(((a - 3.6) / 0.16) ** 2))), w = a + t * 2.1, cut = t > 0.94 ? 1 - (t - 0.94) * 4 * (0.5 + 0.5 * Math.sin(a)) : 1; return [Math.cos(w) * r * cut, Math.sin(w) * r * cut]; }), '#b7cbd1');
+    // World Financial Center: a square that sharpens to a blade, with the famous opening
+    B.setFrame(1717, 0, 269); const blade = (lo, hi) => (t) => { const k = 0.7071, D = 41, w = Math.max(5, D * (1 - Math.pow(t, 1.25) * 0.93)), pts = [[D, 0], [D - w, w], [-(D - w), w], [-D, 0], [-(D - w), -w], [D - w, -w]].map(([u, v]) => [Math.max(lo, Math.min(hi, u)), v]); return pts.map(([u, v]) => [u * k - v * k, u * k + v * k]); }; const full = blade(-99, 99); skin('f_glass', 6, 34, 492, (t) => (t > 0.895 && t < 0.97 ? null : full(t)), '#a9c0cc'); { const s0 = blade(-99, -22), s1 = blade(22, 99); for (const f of [s0, s1]) skin('f_glass', 6, 34, 492, (t) => (t >= 0.88 && t <= 0.98 ? f(t) : null), '#a9c0cc'); const o = [1717, 269], r = full(1).map(([x, z]) => new THREE.Vector2(x + o[0], z + o[1])); B.flat('metal', r, [], 492, 1, '#8c9ba2'); }
+    // Jin Mao: pagoda tiers with fins
+    B.setFrame(1561, 0, 194); let y = 0; for (let i = 0; i < 14; i++) { const h = 48 - i * 3, r = 27.5 - i * 1.55; B.add('f_glass', (() => { const c = new THREE.CylinderGeometry(r * 1.05, r, h, 8, 1, true), U = c.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, U.getX(k) * 12, (U.getY(k) * h) / 14.4); return c; })(), { y: y + h / 2, ry: 0.39, color: '#cfd4cc' }); for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283; B.box('metal', 0.9, h + 2.4, 1.6, Math.sin(a) * r * 0.99, y, Math.cos(a) * r * 0.99, '#a7ada6', { ry: a }); } B.cyl('metal', r * 1.09, r * 1.06, 1.6, 0, y + h - 1.4, 0, '#b9beb6', { seg: 8, ry: 0.39 }); y += h; } B.cyl('metal', 0.4, 5, 42, 0, y, 0, '#a9afa9');
+    B.build(mats, g, { cast: false, receive: false }); g.visible = false; this.lujiazui = g; this.scene.add(g);
+  }
+}
