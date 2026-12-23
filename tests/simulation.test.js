@@ -81,3 +81,7 @@ test('every conversation has two complete answers, each with a reply', () => {
   const full = (l) => assert.ok(l.length === 3 && l.every((s) => s.trim()) && /[\u4e00-\u9fff]/.test(l[1]) && !/[\u4e00-\u9fff]/.test(l[0] + l[2]), l.join('|'));
   for (const q of [...GREETINGS, ...TOPICS]) { full(q.say); assert.equal(q.options.length, 2); for (const o of q.options) { full(o.line); full(o.reply); } } [...GOODBYES, ...LEFT].forEach(full); assert.ok(TOPICS.length >= 10 && LOCALS.length >= 7);
 });
+
+test('nobody speaks with the northern -r ending', () => {
+  for (const f of ['game/talk.js', 'game/speech.js', 'game/destinations.js', 'data/hotelPinyin.json']) { const s = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.ok(!s.includes('儿'), f); assert.deepEqual((s.match(/[\p{L}’]*[āáǎàēéěèīíǐìōóǒòūúǔù][a-z]*r(?!\p{L})/gu) ?? []).filter((w) => !/èr$/.test(w)), [], f); }
+});
