@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const meters = (d) => (d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 5) * 5} m`);
 const HELP = {
   desktop: [['W A S D', 'Walk, or pedal and steer'], ['Shift', 'Run, or pedal harder'], ['B', 'Get on or off the bicycle'], ['E', 'Pick up a passenger, open a picture, or enter the metro'], ['S or Space', 'Brake'], ['1 / 2', 'Answer someone who talks to you'], ['R', 'Ring the bell'], ['Mouse', 'Look around; scroll to zoom'], ['G', 'Garage, upgrades and repairs'], ['M / P', 'Map / pause']],
-  touch: [['Orange people', 'Ride up, stop, and take them along'], ['People walking', 'Stop beside them for a chat, then tap an answer'], ['¥ button', 'Garage, upgrades and repairs'], ['Left stick', 'Walk, or steer the bicycle'], ['Drag the view', 'Look around'], ['Tap a picture', 'Enlarge it'], ['Run', 'Switch running on or off'], ['Ride', 'Get on or off the bicycle'], ['Pedal, Brake', 'Hold to speed up or slow down']],
+  touch: [['Orange people', 'Ride up, stop, and take them along'], ['People walking', 'Stop beside them for a chat, then tap an answer'], ['¥ button', 'Garage, upgrades and repairs'], ['Left stick', 'Walk, or steer the bicycle'], ['Drag the view', 'Look around'], ['Landmark pictures', 'Go right up to one, then tap it to enlarge'], ['Run', 'Switch running on or off'], ['Ride', 'Get on or off the bicycle'], ['Pedal, Brake', 'Hold to speed up or slow down']],
 };
 
 const tone = (v) => (v >= WORN ? 'var(--green)' : v > 15 ? '#b86e00' : 'var(--red)');
@@ -113,6 +113,5 @@ export class HUD {
     const rot = this.map.drawMini(player, yaw, game), r = 44; $('mini').lastElementChild.style.transform = `translate(${Math.sin(rot) * r * ($('mini').clientWidth / 100)}px,${-Math.cos(rot) * r * ($('mini').clientWidth / 100)}px)`;
   }
   hint(msg, ms = 2600) { const el = $('hint'); el.textContent = msg; el.hidden = !msg; clearTimeout(this.ht); if (msg) this.ht = setTimeout(() => (el.hidden = true), ms); }
-  discovered(p, src) { const [a, b, c, pic] = $('found').children; pic.hidden = !src; if (src) pic.src = src; a.textContent = p.zh; b.textContent = p.en; c.textContent = p.note; $('found').classList.add('on'); clearTimeout(this.ft); this.ft = setTimeout(() => $('found').classList.remove('on'), 5200); }
   fps(v) { $('fps').textContent = v; }
 }

@@ -89,7 +89,7 @@ Download the Shanghai `.osm.pbf` from https://download.geofabrik.de/asia/china.h
 
 ## Landmark pictures
 
-Each place has a photo in `src/photos/<id>.jpg` of the real Shanghai landmark behind it. `src/world/photoInfo.js` holds its name, photographer and licence, which appear under the enlarged picture. Pictures open 28 to 52 m away, depending on the size of the place (`src/world/Landmarks.js`). The photos come from Wikimedia Commons under CC0, CC BY and CC BY-SA licences, so keep the credits if you reuse them. To swap a photo, replace the file and update its entry.
+Each place has a photo in `src/photos/<id>.jpg` of the real Shanghai landmark behind it. `src/world/photoInfo.js` holds its name, photographer and licence, which appear under the enlarged picture. Pictures appear within 10 m of the player and can be enlarged within 3 m (`SHOW` and `EXPAND` in `src/world/Landmarks.js`). The photos come from Wikimedia Commons under CC0, CC BY and CC BY-SA licences, so keep the credits if you reuse them. To swap a photo, replace the file and update its entry.
 
 ## What is real and what is not
 
