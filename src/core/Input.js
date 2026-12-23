@@ -1,6 +1,6 @@
 import { clamp } from './math.js';
 
-const ACTIONS = { KeyB: 'bike', KeyM: 'map', KeyP: 'pause', Escape: 'pause', KeyR: 'bell', KeyE: 'use', KeyG: 'garage' };
+const ACTIONS = { KeyB: 'bike', KeyM: 'map', KeyP: 'pause', Escape: 'pause', KeyR: 'bell', KeyE: 'use', KeyG: 'garage', Digit1: 'say1', Digit2: 'say2', Numpad1: 'say1', Numpad2: 'say2' };
 
 /** Keyboard, mouse and multi-touch, merged into one state the game reads each frame. */
 export class Input {

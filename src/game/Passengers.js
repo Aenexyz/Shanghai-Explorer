@@ -44,7 +44,9 @@ export class Passengers {
   /** Nothing solid between the person and the path, so the bike can get to them. */
   #open(x, z, nx, nz) { const n = Math.ceil(Math.hypot(nx - x, nz - z) / 0.5); for (let i = 1; i <= n; i++) if (!this.game.city.collision.isFree(x + ((nx - x) * i) / n, z + ((nz - z) * i) / n, 0.32)) return false; return true; }
 
-  say(p, kind, vars, ms = 4200, voice = true) { const l = line(kind, vars); this.bubble = { person: p, ...l, until: this.game.time + ms / 1000 }; this.game.hud.bubble(this.bubble); if (voice) this.game.sound.speak(l.zh, p.who.voice); }
+  say(p, kind, vars, ms = 4200, voice = true) { this.speak(p, line(kind, vars), ms, voice); }
+  /** Show one line over someone's head, and read it aloud. */
+  speak(p, l, ms, voice = true) { this.bubble = { person: p, ...l, until: this.game.time + ms / 1000 }; this.game.hud.bubble(this.bubble); if (voice) this.game.sound.speak(l.zh, p.who.voice); }
   #vars(o) { return { py: o.to.py, zh: o.to.zh, en: o.to.en }; }
   price(o) { return fareFor(o.metres, o.highway); }
 
@@ -67,9 +69,9 @@ export class Passengers {
     for (const p of this.people) {
       if (p.state === 'away') continue; const d = Math.hypot(p.x - player.x, p.z - player.z);
       if (p.state === 'wait') {
-        if (d > (g.wallet.owned.has('phone') ? 460 : 280)) { this.#hide(p); continue; } const show = d < 75; if (p.body) p.body.root.visible = show; if (!show) continue; const b = this.#body(p), look = d < HAIL && !this.fare;
+        if (d > (g.wallet.owned.has('phone') ? 460 : 280)) { this.#hide(p); continue; } const show = d < 75, talk = this.game.bystanders.talk; if (p.body) p.body.root.visible = show; if (!show) continue; const b = this.#body(p), look = d < HAIL && !this.fare && !talk;
         if (look) { p.heading += angleDelta(p.heading, Math.atan2(player.x - p.x, player.z - p.z)) * damp(5, dt); if (d < 26 && g.time > p.called) { p.called = g.time + 14; this.say(p, 'hail', {}, 3600, d < 22); } } p.wave = lerp(p.wave, look && d > 2.5 ? 1 : 0, damp(6, dt));
-        this.#stand(p, b, 0, dt); b.wave(p.wave, g.time); if (d < bd && !this.fare) { bd = d; best = p; }
+        this.#stand(p, b, 0, dt); b.wave(p.wave, g.time); if (d < bd && !this.fare && !talk) { bd = d; best = p; }
       } else if (p.state === 'board') {
         const b = this.#body(p), s = bike.state, tx = s.x - Math.sin(s.heading) * 0.6 - Math.cos(s.heading) * 0.62, tz = s.z - Math.cos(s.heading) * 0.6 + Math.sin(s.heading) * 0.62, gx = tx - p.x, gz = tz - p.z, L = Math.hypot(gx, gz);
         if (!p.blend && L > 0.22 && (p.walked = (p.walked ?? 0) + dt) < 3.5) { const v = Math.min(3.2, L / dt); p.x += (gx / L) * v * dt; p.z += (gz / L) * v * dt; p.heading += angleDelta(p.heading, Math.atan2(gx, gz)) * damp(12, dt); this.#stand(p, b, v, dt); }

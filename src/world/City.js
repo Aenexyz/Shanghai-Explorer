@@ -19,6 +19,7 @@ export class City {
   constructor(scene, district, id, lib) {
     const data = district.data; this.scene = scene; this.district = district; this.id = id; this.data = data; this.lib = lib; this.size = data.meta.chunk; this.root = new THREE.Group(); scene.add(this.root); this.collision = new CollisionWorld(); this.sets = []; this.raster = new Map(); this.queue = []; this.job = null;
     this.chunks = new Map(); for (const [key, d] of Object.entries(data.chunks)) { const [i, j] = key.split(',').map(Number); this.chunks.set(key, { key, i, j, d, x: (i + 0.5) * this.size, z: (j + 0.5) * this.size, buildings: (d.b ?? []).map(unpack), near: null, far: null }); }
+    for (const { d } of this.chunks.values()) for (const k of ['t', 'p']) if (d[k]) d[k] = d[k].filter(([x, z]) => !this.onRoad(x / 10, z / 10)); // signals and street plates mapped mid-road
     this.#colliders(); this.#streets(); this.#props(); addDecks(this, data.decks); addMetroDoors(this, district.stations); if (id === 'bund') addLandmarks(this.root, lib, this); else addAirport(this.root, lib, this);
   }
 
@@ -121,15 +122,32 @@ export class City {
     for (const f of this.furniture.get(c.key) ?? []) { if (f.kind === 0) P.addBench(B, f.x, f.z, f.a); else if (f.kind === 1) P.addBin(B, f.x, f.z, f.a); else P.addPlanter(B, f.x, f.z, f.a, seeded(Math.floor(f.x * 7 + f.z))); }
   }
 
+  /** Is this point on the carriageway? Exact, from the mapped road shapes. */
+  onRoad(x, z) {
+    const k = this.chunks.get(Math.floor(x / this.size) + ',' + Math.floor(z / this.size)), X = x * 10, Z = z * 10;
+    for (const p of k?.d.r ?? []) { let odd = false; for (const q of p) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > Z !== q[j + 1] > Z && X < ((q[j] - q[i]) * (Z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) odd = !odd; if (odd) return true; }
+    return false;
+  }
+  /** A place beside a lamp where something `w` by `d` metres stands wholly on the pavement and clear of everything solid. */
+  #beside(x, z, a, w, d) {
+    const ax = Math.cos(a), az = -Math.sin(a), nx = Math.sin(a), nz = Math.cos(a), W = w / 2 + 0.2, D = d / 2 + 0.25;
+    for (const along of [3.4, -3.4, 4.6, -4.6, 6, -6]) for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7]) {
+      const px = x + ax * along + nx * off, pz = z + az * along + nz * off; let ok = true;
+      for (let i = -2; i <= 2 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { const qx = px + (ax * W * i) / 2 + nx * D * j, qz = pz + (az * W * i) / 2 + nz * D * j; ok = this.collision.isFree(qx, qz, 0.25) && !this.onRoad(qx, qz); }
+      if (ok) return [px, pz];
+    }
+    return null;
+  }
+
   /** Trees, lamps and share bikes are instanced across the whole city. */
   #props() {
     const { trees, lamps } = this.data, up = new THREE.Vector3(0, 1, 0), T = [[], [], []], Ls = [], Bk = [], c = this.collision; this.furniture = new Map();
-    for (let i = 0; i < trees.length; i += 2) { const x = trees[i] / 10, z = trees[i + 1] / 10, r = seeded(i * 13 + 7), s = 0.8 + r() * 0.35; T[(i / 2) % 3].push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, KERB, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.9 + r() * 0.25), s)) }); c.addCircle(x, z, 0.26); }
+    for (let i = 0; i < trees.length; i += 2) { const x = trees[i] / 10, z = trees[i + 1] / 10; if (this.onRoad(x, z)) continue; const r = seeded(i * 13 + 7), s = 0.8 + r() * 0.35; T[(i / 2) % 3].push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, KERB, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.9 + r() * 0.25), s)) }); c.addCircle(x, z, 0.26); }
     const colors = ['#f5b921', '#2f8fd6', '#45b36b'].map((k) => new THREE.Color(k));
     for (let i = 0; i < lamps.length; i += 3) {
-      const x = lamps[i] / 10, z = lamps[i + 1] / 10, a = lamps[i + 2] / 100, r = seeded(i + 3), roll = r(), ax = Math.cos(a), az = -Math.sin(a); Ls.push({ matrix: new THREE.Matrix4().makeRotationY(a).setPosition(x, KERB, z) }); c.addCircle(x, z, 0.17);
-      const fx = x + ax * 3.4, fz = z + az * 3.4; if (roll > 0.62 || !c.isFree(fx, fz, 1.1)) continue;
-      if (roll < 0.22) { const k = colors[Math.floor(r() * 3)]; for (let n = -2; n <= 1; n++) Bk.push({ matrix: new THREE.Matrix4().makeRotationY(a + 0.25).setPosition(fx + ax * n * 0.7, KERB, fz + az * n * 0.7), color: k }); c.addBox(fx - ax * 0.3, fz - az * 0.3, 2.9, 1.5, { rot: a, h: 1 }); continue; }
+      const x = lamps[i] / 10, z = lamps[i + 1] / 10, a = lamps[i + 2] / 100, r = seeded(i + 3), roll = r(), ax = Math.cos(a), az = -Math.sin(a); if (this.onRoad(x, z)) continue; Ls.push({ matrix: new THREE.Matrix4().makeRotationY(a).setPosition(x, KERB, z) }); c.addCircle(x, z, 0.17);
+      if (roll > 0.62) continue; const rack = roll < 0.22, spot = this.#beside(x, z, a, ...(rack ? [3.3, 1.9] : [1.9, 0.7])); if (!spot) continue; const [fx, fz] = spot;
+      if (rack) { const k = colors[Math.floor(r() * 3)]; for (let n = -2; n <= 1; n++) Bk.push({ matrix: new THREE.Matrix4().makeRotationY(a + 0.25).setPosition(fx + ax * (n + 0.5) * 0.7, KERB, fz + az * (n + 0.5) * 0.7), color: k }); c.addBox(fx, fz, 2.9, 1.5, { rot: a, h: 1 }); continue; }
       const kind = roll < 0.36 ? 0 : roll < 0.48 ? 1 : 2, key = Math.floor(fx / this.size) + ',' + Math.floor(fz / this.size); if (!this.furniture.has(key)) this.furniture.set(key, []); this.furniture.get(key).push({ x: fx, z: fz, a: a + Math.PI, kind }); c.addBox(fx, fz, kind === 1 ? 1.1 : 1.9, 0.65, { rot: a, h: 1 });
     }
     const { mats } = this.lib; this.lods = { trees: T.map((list, k) => new P.InstancedLOD(this.root, P.treeGeometry(1, k + 3), P.treeGeometry(0, k), mats.foliage, list)), lamps: new P.InstancedLOD(this.root, P.lampGeometry(), null, mats.prop, Ls), bikes: new P.InstancedLOD(this.root, P.shareBikeGeometry(), null, mats.prop, Bk) };

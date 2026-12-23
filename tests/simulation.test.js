@@ -75,3 +75,9 @@ import { existsSync } from 'node:fs';
 import { PLACES as EVERY } from '../src/world/places.js';
 import { PHOTO_INFO } from '../src/world/photoInfo.js';
 test('every landmark has a picture with a credit', () => { for (const p of EVERY) { assert.ok(existsSync(new URL(`../src/photos/${p.id}.jpg`, import.meta.url)), `${p.en} has no picture`); const i = PHOTO_INFO[p.id]; assert.ok(i?.credit && i.licence && i.page.startsWith('https://'), p.en); } });
+
+import { GOODBYES, GREETINGS, LEFT, LOCALS, TOPICS } from '../src/game/talk.js';
+test('every conversation has two complete answers, each with a reply', () => {
+  const full = (l) => assert.ok(l.length === 3 && l.every((s) => s.trim()) && /[\u4e00-\u9fff]/.test(l[1]) && !/[\u4e00-\u9fff]/.test(l[0] + l[2]), l.join('|'));
+  for (const q of [...GREETINGS, ...TOPICS]) { full(q.say); assert.equal(q.options.length, 2); for (const o of q.options) { full(o.line); full(o.reply); } } [...GOODBYES, ...LEFT].forEach(full); assert.ok(TOPICS.length >= 10 && LOCALS.length >= 7);
+});

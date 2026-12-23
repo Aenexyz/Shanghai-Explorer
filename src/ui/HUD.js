@@ -6,8 +6,8 @@ import { canBuy, effectiveKmh, ITEMS, rating, repairQuote, topKmh, WORN } from '
 const $ = (id) => document.getElementById(id);
 const meters = (d) => (d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 5) * 5} m`);
 const HELP = {
-  desktop: [['W A S D', 'Walk, or pedal and steer'], ['Shift', 'Run, or pedal harder'], ['B', 'Get on or off the bicycle'], ['E', 'Pick up a passenger, open a picture, or enter the metro'], ['S or Space', 'Brake'], ['R', 'Ring the bell'], ['Mouse', 'Look around; scroll to zoom'], ['G', 'Garage, upgrades and repairs'], ['M / P', 'Map / pause']],
-  touch: [['Orange people', 'Ride up, stop, and take them along'], ['¥ button', 'Garage, upgrades and repairs'], ['Left stick', 'Walk, or steer the bicycle'], ['Drag the view', 'Look around'], ['Tap a picture', 'Enlarge it'], ['Run', 'Switch running on or off'], ['Ride', 'Get on or off the bicycle'], ['Pedal, Brake', 'Hold to speed up or slow down']],
+  desktop: [['W A S D', 'Walk, or pedal and steer'], ['Shift', 'Run, or pedal harder'], ['B', 'Get on or off the bicycle'], ['E', 'Pick up a passenger, open a picture, or enter the metro'], ['S or Space', 'Brake'], ['1 / 2', 'Answer someone who talks to you'], ['R', 'Ring the bell'], ['Mouse', 'Look around; scroll to zoom'], ['G', 'Garage, upgrades and repairs'], ['M / P', 'Map / pause']],
+  touch: [['Orange people', 'Ride up, stop, and take them along'], ['People walking', 'Stop beside them for a chat, then tap an answer'], ['¥ button', 'Garage, upgrades and repairs'], ['Left stick', 'Walk, or steer the bicycle'], ['Drag the view', 'Look around'], ['Tap a picture', 'Enlarge it'], ['Run', 'Switch running on or off'], ['Ride', 'Get on or off the bicycle'], ['Pedal, Brake', 'Hold to speed up or slow down']],
 };
 
 const tone = (v) => (v >= WORN ? 'var(--green)' : v > 15 ? '#b86e00' : 'var(--red)');
@@ -15,7 +15,7 @@ const tone = (v) => (v >= WORN ? 'var(--green)' : v > 15 ? '#b86e00' : 'var(--re
 /** Everything drawn over the 3D view. Knows nothing about rendering or physics. */
 export class HUD {
   constructor(on, data) {
-    this.on = on; this.data = data; $('metroBtn').onclick = on.metro; $('jobBtn').onclick = on.job; $('coins').onclick = on.garage; $('garageClose').onclick = on.resume; $('fareDrop').onclick = on.dropOff; $('stationClose').onclick = on.resume; $('rideSkip').onclick = on.skip; $('toAirport').onclick = on.airport; this.map = new MapView($('miniCanvas'), $('bigMap'), data, (hit) => on.target(hit)); this.t = 0; this.last = {}; $('zoomIn').onclick = () => this.map.zoom(1.5); $('zoomOut').onclick = () => this.map.zoom(1 / 1.5);
+    this.on = on; this.data = data; $('metroBtn').onclick = on.metro; $('jobBtn').onclick = on.job; [...$('chat').children].forEach((b, i) => { b.onclick = () => { b.blur(); on.answer(i); }; }); $('coins').onclick = on.garage; $('garageClose').onclick = on.resume; $('fareDrop').onclick = on.dropOff; $('stationClose').onclick = on.resume; $('rideSkip').onclick = on.skip; $('toAirport').onclick = on.airport; this.map = new MapView($('miniCanvas'), $('bigMap'), data, (hit) => on.target(hit)); this.t = 0; this.last = {}; $('zoomIn').onclick = () => this.map.zoom(1.5); $('zoomOut').onclick = () => this.map.zoom(1 / 1.5);
     $('start').onclick = on.start; $('resume').onclick = on.resume; $('reset').onclick = on.reset; $('pauseBtn').onclick = on.pause;
     $('mini').onclick = $('nav').onclick = on.openMap; $('mapClose').onclick = on.closeMap; $('bikeBtn').onclick = on.bike; $('bell').onclick = on.bell;
     $('photoBtn').onclick = on.photo; $('photoClose').onclick = on.resume;
@@ -56,6 +56,8 @@ export class HUD {
     const key = p ? p.who.py + p.offer.to.id + riding : ''; if (this.last.job === key) return; this.last.job = key; $('jobBtn').hidden = !p; if (!p) return; const o = p.offer, [a, b] = $('jobBtn').querySelectorAll('span > *');
     a.textContent = !riding ? 'Get on to give a ride' : o.locked ? `Needs ${o.locked} km/h` : `Take ${p.who.en}`; b.textContent = `${o.to.py}, ${o.highway ? '40 km' : meters(o.metres)}, ¥${price}`; $('jobBtn').classList.toggle('locked', !!o.locked && riding);
   }
+  /** Two answers to choose from, or null to put them away. */
+  chat(options, who) { const el = $('chat'); el.hidden = !options; if (!options) return; el.setAttribute('aria-label', `Answer ${who.en}`); options.forEach(({ line: [py, , en] }, i) => { const [a, b] = el.children[i].querySelectorAll('span > *'); a.textContent = py; b.textContent = en; }); }
   bubble(l) { const el = $('bubble'); el.hidden = !l; if (!l) return; const [a, b, c] = el.children; a.textContent = l.person.who.py; b.textContent = l.py; c.textContent = l.en; }
   bubbleAt(v) { const el = $('bubble'); el.style.visibility = v ? '' : 'hidden'; if (!v) return; const w = el.offsetWidth / 2 + 8, x = Math.max(w, Math.min(innerWidth - w, (v.x * 0.5 + 0.5) * innerWidth)), top = innerWidth < 760 ? 196 : 90, y = Math.max(top + el.offsetHeight, Math.min(innerHeight * 0.72, (-v.y * 0.5 + 0.5) * innerHeight)); el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`; }
   fare(f) { $('fare').hidden = !f; if (!f) return; const [a, b] = $('fare').querySelectorAll('.who > *'); a.textContent = f.person.who.py; b.textContent = `${f.to.py}, ¥${f.price}`; this.last.mood = null; }

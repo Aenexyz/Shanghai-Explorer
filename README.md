@@ -16,6 +16,8 @@ Locals wave you down for a lift on the back of your bicycle. They speak Mandarin
 
 Crashes and fast rides over kerbs wear the motorbike down. Below 40% it loses speed, below 30% it smokes, and at 0% it limps at 20 km/h and nobody will book it. The garage repairs it for ¥35 to ¥80 depending on the engine, or part of the way with fewer coins. The bicycle never wears out.
 
+People out for a walk stop for a chat when you come close. Each asks up to three questions with two answers to choose from (tap, or press 1 or 2). The lines are in `src/game/talk.js`, the behaviour in `src/game/Bystanders.js`.
+
 There is no server or database. Progress is saved in the player's own browser. Prices, fares and speeds are all in `src/game/economy.js`; everything people say is in `src/game/speech.js`.
 
 Every push to `main` runs the tests and publishes the game through `.github/workflows/pages.yml`.
