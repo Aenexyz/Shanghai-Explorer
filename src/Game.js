@@ -125,7 +125,7 @@ export class Game {
     if (a === 'garage') { if (this.state === 'playing' || this.state === 'garage') this.setState(this.state === 'garage' ? 'playing' : 'garage'); return; }
     if (a === 'use') { if (this.state === 'photo' || this.state === 'station' || this.state === 'garage') this.setState('playing'); else if (this.state === 'playing') { if (this.bystanders.waiting) return; if (this.passengers.near) { if (this.player.riding) this.passengers.accept(); else this.action('bike'); } else if (this.door && !this.passengers.fare) this.openStation(); else this.openPhoto(); } return; }
     if (this.state !== 'playing') return;
-    if (a === 'say1' || a === 'say2') { this.bystanders.answer(a === 'say1' ? 0 : 1); return; }
+    if (/^say\d$/.test(a)) { this.bystanders.answer(+a[3] - 1); return; }
     if (a === 'bell') { if (this.player.riding) this.sound[this.wallet.vehicle === 'moto' ? 'horn' : 'bell'](); return; }
     if (this.player.riding && this.passengers.fare) { this.hud.hint('Drop off your passenger first, or cancel the trip'); return; }
     const r = this.player.toggleBike(); if (!r) return; this.input.pedal = this.input.brake = false; this.sound.click();

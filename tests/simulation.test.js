@@ -76,14 +76,18 @@ import { PLACES as EVERY } from '../src/world/places.js';
 import { PHOTO_INFO } from '../src/world/photoInfo.js';
 test('every landmark has a picture with a credit', () => { for (const p of EVERY) { assert.ok(existsSync(new URL(`../src/photos/${p.id}.jpg`, import.meta.url)), `${p.en} has no picture`); const i = PHOTO_INFO[p.id]; assert.ok(i?.credit && i.licence && i.page.startsWith('https://'), p.en); } });
 
-import { GOODBYES, GREETINGS, LEFT, LOCALS, TIMED, timed, TOPICS } from '../src/game/talk.js';
-test('every conversation has two complete answers, each with a reply', () => {
-  const full = (l) => assert.ok(l.length === 3 && l.every((s) => s.trim()) && /[\u4e00-\u9fff]/.test(l[1]) && !/[\u4e00-\u9fff]/.test(l[0] + l[2]), l.join('|'));
-  for (const q of [...GREETINGS, ...TIMED.map((x) => x.topic), ...TOPICS]) { full(q.say); assert.equal(q.options.length, 2); for (const o of q.options) { full(o.line); full(o.reply); } } [...GOODBYES, ...LEFT].forEach(full); assert.equal(timed(12), undefined); assert.equal(timed(2), TIMED[1].topic); assert.ok(TOPICS.length >= 10 && LOCALS.length >= 7);
+import { alike, choicesFor, Deck, LOCALS, reward, WORDS } from '../src/game/talk.js';
+test('every flashcard makes a fair question with three different answers', () => {
+  assert.equal(WORDS.length, 185); assert.ok(LOCALS.length >= 7);
+  for (const w of WORDS) { assert.ok(/[\u4e00-\u9fff]/.test(w.zh) && w.py && w.en && !/[\u4e00-\u9fff]/.test(w.py + w.en), w.zh); assert.ok([1, 2].includes(reward(w))); assert.equal(w.py.replace(/[,.?!]/g, '').trim().split(/\s+/).length, w.zh.replace(/[，。？！]/g, '').length, `${w.zh} ${w.py}`);
+    for (let k = 0; k < 20; k++) { const c = choicesFor(w); assert.equal(c.length, 3); assert.equal(c.filter((q) => q === w).length, 1); for (const a of c) for (const b of c) if (a !== b) assert.ok(!alike(a, b) && a.kind === w.kind, `${a.en} / ${b.en}`); } }
+});
+test('every word comes up once before any repeats, and a missed one returns soon', () => {
+  const d = new Deck(), seen = new Set(WORDS.map(() => d.draw())); assert.equal(seen.size, WORDS.length); const w = d.draw(); d.again(w); assert.ok(Array.from({ length: 8 }, () => d.draw()).includes(w));
 });
 
 test('nobody speaks with the northern -r ending', () => {
-  for (const f of ['game/talk.js', 'game/speech.js', 'game/destinations.js', 'data/hotelPinyin.json']) { const s = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.ok(!s.includes('儿'), f); assert.deepEqual((s.match(/[\p{L}’]*[āáǎàēéěèīíǐìōóǒòūúǔù][a-z]*r(?!\p{L})/gu) ?? []).filter((w) => !/èr$/.test(w)), [], f); }
+  for (const f of ['game/talk.js', 'data/flashcards.json', 'game/speech.js', 'game/destinations.js', 'data/hotelPinyin.json']) { const s = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.ok(!s.includes('儿'), f); assert.deepEqual((s.match(/[\p{L}’]*[āáǎàēéěèīíǐìōóǒòūúǔù][a-z]*r(?!\p{L})/gu) ?? []).filter((w) => !/èr$/.test(w)), [], f); }
 });
 
 import { clock, DAY, lightAt, NIGHT, tick } from '../src/world/daylight.js';

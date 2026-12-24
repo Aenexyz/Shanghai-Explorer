@@ -16,7 +16,7 @@ Locals wave you down for a lift on the back of your bicycle. They speak Mandarin
 
 Crashes and fast rides over kerbs wear the motorbike down. Below 40% it loses speed, below 30% it smokes, and at 0% it limps at 20 km/h and nobody will book it. The garage repairs it for ¥35 to ¥80 depending on the engine, or part of the way with fewer coins. The bicycle never wears out.
 
-People out for a walk stop for a chat when you come close. Each asks up to three questions with two answers to choose from (tap, or press 1 or 2). The lines are in `src/game/talk.js`, the behaviour in `src/game/Bystanders.js`.
+People out for a walk say Mandarin words and phrases, shown in characters and pinyin. Go close and choose the English meaning from three answers (tap, or press 1, 2 or 3): a word pays ¥1, a phrase ¥2. The 185 entries in `src/data/flashcards.json` come from the Mandarin Flashcards site. The quiz is in `src/game/talk.js`, the behaviour in `src/game/Bystanders.js`.
 
 A full day lasts 16 minutes: about 11 of daylight and 5 of night (`src/world/daylight.js`). After dark the street lamps, windows, shops, signs, the Bund and the towers across the river light up, and the bike has a lamp. The pause menu can hold it at day or night. Pictures that only float up at night are listed under `PICTURES` in `src/world/places.js`.
 
